@@ -1,6 +1,6 @@
 ---
 # LLM Model Configurations for Commands
-# Last updated: 13/06/2026
+# Last updated: 28/11/2026
 # NO FALLBACKS - Missing keys will raise KeyError
 #
 # PARAMETERS ARE NEVER TRIMMED WHEN CHANGING A CONFIG'S MODEL - ONLY ADD.
@@ -37,12 +37,12 @@ extractfacts:
 # updatefacts: mechanical merge of already-condensed source material (digest /
 # extractfacts output) into the 10-heading case_facts structure. Uses the
 # cheapest configured model because the work is reorganisation, not heavy
-# reasoning; gemini-3.5-flash's 1M window also suits folding in several files at
+# reasoning; gemini-3.6-flash's 1M window also suits folding in several files at
 # once. enforce_citations off - citations arrive pre-verified from upstream
 # commands and merging must not re-trigger verification on placeholder text.
 # Low temperature/top_p to keep the merge faithful to the source facts.
 updatefacts:
-  model: "google/gemini-3.5-flash"
+  model: "google/gemini-3.6-flash"
   temperature: 0.2
   top_p: 0.3
   thinking_effort: "low"
@@ -56,13 +56,6 @@ strategy:
   thinking_effort: "max"
   verbosity: "medium"
   enforce_citations: false
-  disable_tools: true
-
-strategy-analysis:
-  model: "openai/o3-pro"
-  temperature: 0.7
-  top_p: 0.95
-  thinking_effort: "max"
   disable_tools: true
 
 brainstorm-orthodox:
@@ -86,14 +79,20 @@ brainstorm-unorthodox:
   disable_tools: true
 
 brainstorm-analysis:
-  model: "openai/o3-pro"
+  # Shares gpt-5.5 with `verification`, so `brainstorm --verify` checks this
+  # stage's output with the model that wrote it. Accepted: --verify is opt-in.
+  model: "openai/gpt-5.5"
   temperature: 0.7
   top_p: 0.9
   thinking_effort: "high"
   disable_tools: true
 
 draft:
-  model: "openai/o3-pro"
+  # Opus rather than gpt-5.5 so the generator differs from the inline verifier
+  # (verification / verification-heavy) and from judge-eval, which both run on
+  # gpt-5.5. Standard `litassist verify` soundness (verify-soundness) is also
+  # Opus 4.7; that check is a separate opt-in command.
+  model: "anthropic/claude-opus-4.7"
   temperature: 0.7
   top_p: 0.95
   thinking_effort: "high"
@@ -118,7 +117,7 @@ digest-issues:
 # Gemini chosen for 1M context, low hallucination rate, and configurable thinking levels.
 # OpenRouter provider fallback covers transient outages.
 lookup:
-  model: "google/gemini-3.5-flash"
+  model: "google/gemini-3.6-flash"
   temperature: 0.2
   top_p: 0.4
   thinking_effort: "low"
@@ -133,7 +132,7 @@ lookup:
 # entries here. Parameters do NOT live in Python -- the factory resolves
 # them by command-sub_type lookup against this file.
 lookup-irac:
-  model: "google/gemini-3.5-flash"
+  model: "google/gemini-3.6-flash"
   temperature: 0
   top_p: 0.1                # tight sampling for structured Issue / Rule / Application / Conclusion analysis
   thinking_effort: "low"
@@ -142,7 +141,7 @@ lookup-irac:
   disable_tools: true
 
 lookup-broad:
-  model: "google/gemini-3.5-flash"
+  model: "google/gemini-3.6-flash"
   temperature: 0.4
   top_p: 0.8                # broader sampling for exploratory case-law synthesis
   thinking_effort: "low"
@@ -216,7 +215,7 @@ judge-eval:
   disable_tools: true
 
 counselnotes:
-  model: "openai/o3-pro"
+  model: "openai/gpt-5.5"
   temperature: 0.7
   top_p: 0.95
   thinking_effort: "high"
@@ -224,7 +223,7 @@ counselnotes:
   disable_tools: true
 
 barbrief:
-  model: "openai/o3-pro"
+  model: "openai/gpt-5.5"
   temperature: 0.7
   top_p: 0.95
   thinking_effort: "high"

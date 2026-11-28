@@ -512,10 +512,12 @@ def brainstorm(facts, side, area, research, verify, output):
 
     # Check file size to prevent token limit issues. The binding consumer is the
     # analysis stage (facts + orthodox + unorthodox go to brainstorm-analysis),
-    # routed to the smallest-window model in the pipeline, so size the cap against
-    # THAT stage -- not the orthodox-generation model -- or the guard cannot
-    # protect the narrowest window. Reads the analysis model's window from
-    # model_capabilities.yaml, so it scales with whichever model is routed.
+    # so size the cap against THAT stage -- not the orthodox-generation model.
+    # Reads the analysis model's window from model_capabilities.yaml, so it
+    # scales with whichever model is routed. It does not check the orthodox or
+    # unorthodox models. Their windows are currently slightly smaller than the
+    # analysis model's, so for them this cap leaves less than the 20% reserve
+    # get_input_budget_for_command documents; accepted while the gap is small.
     validate_file_size_limit(
         facts,
         LLMClientFactory.get_input_budget_for_command("brainstorm", "analysis"),
