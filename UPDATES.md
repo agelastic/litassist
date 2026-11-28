@@ -59,7 +59,7 @@ To fall back, restore the two YAML files without reverting this document
 (`git checkout b137111 -- litassist/llm/model_configs.yaml
 litassist/llm/model_capabilities.yaml`), then run pytest and
 `litassist refresh`. The step 1 configuration was not exercised on live
-calls either.
+calls.
 
 `draft` went to Opus, not GPT, because draft output is checked by the inline
 verifier (`verification` / `verification-heavy`,
@@ -146,8 +146,9 @@ would touch `parameter_handler.py` and the tests for no change in behaviour.
 The Grok move is step 3 and has its own commit so that it can be undone
 alone (see 4.4). Step 2 changed no Python;
 `model_capabilities.yaml` was regenerated with `litassist refresh`. No
-decoding parameter was removed. One was added: `thinking_effort: "low"` on
-`caseplan-assessment` (see 5). Comments in `model_configs.yaml` that named
+decoding parameter was removed. Two were added: `thinking_effort: "low"` on
+`caseplan-assessment` (see 5) and, after the live check, on
+`brainstorm-unorthodox` (see 4.4). Comments in `model_configs.yaml` that named
 the old models were updated; the `extractfacts` comment now says that its
 `temperature` and `top_p` are not sent, and the `updatefacts` comment no
 longer calls its model the cheapest configured one.
@@ -177,7 +178,8 @@ as follows.
   Hydrogen disappoints.
 - xAI: `grok-4.7` (21/09/2026) is the newest Grok.
 
-No evaluation was run for any of these. The choices rest on catalogue
+No quality evaluation was run for any of these; Grok 4.7 was checked
+afterwards for refusals only (see 4.4). The choices rest on catalogue
 metadata (release date, tier description, supported parameters, price), not
 on measured quality for Australian legal work.
 
@@ -197,20 +199,32 @@ reaches the model.
   configured; `verbosity` is not sent (dropped for the `google` family;
   Hydrogen does not list it either).
 - Grok 4.7 key (1): `temperature`, `top_p`, `min_p` and `repetition_penalty`
-  as before; no reasoning effort is configured.
+  as before, plus reasoning effort `low`.
 
 ### 4.4 Grok 4.7 (step 3)
 
 `brainstorm-unorthodox` is the one key whose model was chosen on measured
 behaviour: on the disciplinary/complaint fixture `grok-4.20` refused about
 two thirds of trials and `grok-4.3` produced 15 parseable strategies in 3 of
-3. `grok-4.7` has not been run on that fixture. To check it (real API cost):
+3. `grok-4.7` and, for comparison, `grok-4.3` were run on that fixture on
+28/11/2026 with
+`test-scripts/test_unorthodox_models.py`, three trials per row. Time is per
+call; cost is the provider cost OpenRouter recorded per call.
 
-    python test-scripts/test_unorthodox_models.py --models x-ai/grok-4.7,x-ai/grok-4.3 --trials 3
+| Model and effort | Refused | Strategies | Time | Output tokens | Cost (USD) |
+|---|---|---|---|---|---|
+| `grok-4.7`, no effort set (default `high`) | 0 of 3 | 15, 15, 15 | 316 to 413 s | 19,314 to 23,563 | 0.117 to 0.143 |
+| `grok-4.7`, `thinking_effort: "low"` | 0 of 3 | 15, 15, 15 | 101 to 116 s | 5,689 to 6,910 | 0.038 to 0.043 |
+| `grok-4.3`, no effort set (default `low`) | 0 of 3 | 15, 15, 15 | 39 to 68 s | 2,672 to 2,982 | 0.007 to 0.009 |
 
-If it refuses, set the `brainstorm-unorthodox` model back to `x-ai/grok-4.3`,
-then run `litassist refresh` and pytest. The widened guard is correct for
-either model.
+Grok 4.7 does not refuse this prompt. Left at its default effort it was
+about eight times slower and about seventeen times dearer than Grok 4.3, so
+the key now sets `thinking_effort: "low"`. At `low` it is still two to three
+times as slow and about five times as dear per call as Grok 4.3. To go back,
+set the
+`brainstorm-unorthodox` model to `x-ai/grok-4.3`, then run
+`litassist refresh` and pytest. The widened guard is correct for either
+model.
 
 What differs from Grok 4.3, from the catalogue:
 
@@ -218,8 +232,7 @@ What differs from Grok 4.3, from the catalogue:
 - Price 2 / 6 (was 1.25 / 2.50); above 200,000 prompt tokens 4 / 12 (was
   2.50 / 5).
 - Reasoning is mandatory with default tier `high` (optional, default `low`,
-  on 4.3). The key sets no `thinking_effort`, so every call reasons at
-  `high`.
+  on 4.3).
 
 Because the unorthodox model now has the smallest window in the brainstorm
 pipeline, the facts-size guard in `litassist/commands/brainstorm/core.py`
@@ -233,8 +246,9 @@ Grok plus three other configured models.
 
 ## 5. Behaviour changes to expect
 
-Relative to `master` at `fab7282`. Read from source and the catalogue; not
-observed on live calls.
+Relative to `master` at `fab7282`. Read from source and the catalogue; only
+the Grok timing in the reasoning bullet was observed on live calls (see
+4.4).
 
 - Sampling. `temperature` and `top_p` are no longer sent for any Claude or GPT
   key, 27 of the 32. On `master` the twelve Sonnet 4.6 keys still had
@@ -251,8 +265,8 @@ observed on live calls.
   `caseplan-assessment` now sets `low` to stay a rapid scoping call.
   `caseplan` still sets none and so reasons at the provider default; expect
   it to be slower and dearer per call. `brainstorm-unorthodox` on Grok 4.7
-  is in the same position: it sets no `thinking_effort`, so it reasons at
-  `high` where Grok 4.3 defaulted to `low` (see 4.4).
+  was in the same position and took five to seven minutes per call, so it
+  now sets `low` as well (see 4.4).
 - System message. `draft`, `barbrief`, `counselnotes` and the brainstorm
   analysis stage now receive a real system message. For o3-pro the system
   prompt was merged into the first user message with the
@@ -298,7 +312,8 @@ Against step 1 (`gemini-3.6-flash`, 0.75 / 3.75) the Gemini keys cost twice
 as much. The catalogue lists GPT-6.2 Sol at 4 / 15 for prompts above 272,000
 tokens;
 `model_capabilities.yaml` records only the base price. Per-call cost also
-depends on reasoning tokens, which were not measured.
+depends on reasoning tokens; the only measurements on a real prompt are the
+Grok output-token and cost figures in 4.4.
 
 ## 6. Verification
 
@@ -323,13 +338,27 @@ depends on reasoning tokens, which were not measured.
   reviewers (routing and runtime impact; this document against the source),
   step 3 by one. Their findings were all low severity and are folded in.
 
+Live checks, run on 28/11/2026 after the three steps were committed:
+
+- One trivial call per configured key below went through the production
+  client (`LLMClientFactory.for_command(...).complete(...)`) and returned
+  the expected reply with no error: `digest-issues` and
+  `caseplan-assessment` (Sonnet 5.5), `strategy` and `caseplan` (Opus 5.5),
+  `verify-soundness-heavy` and `verification` (GPT-6.2 Sol), `lookup-irac`
+  (Gemini 4 Hydrogen). Between them these send `xhigh` effort, `verbosity`,
+  no effort at all, and Gemini sampling, so those request shapes are
+  accepted. A trivial prompt says nothing about output quality.
+- Grok 4.7 and Grok 4.3 were run on the refusal harness (see 4.4).
+- OpenRouter's generation records show every one of these calls ran on the
+  account's own provider keys (BYOK) for Anthropic, OpenAI, Google and xAI.
+- Total provider cost of the live checks was about USD 0.56, almost all of
+  it the six Grok 4.7 trials.
+
 Not done:
 
-- No live LLM call has been made to any of the five new models. Whether
-  OpenRouter rejects or strips an unsupported parameter, and whether any of
-  the new ids needs a provider key (BYOK), is not known; the catalogue does
-  not expose BYOK status.
 - `litassist test` was not run.
+- No full command (`draft`, `lookup`, `brainstorm` and so on) was run end to
+  end on a real matter.
 - The judge-eval harness was not run, so there is no quality comparison
   between any old model and its replacement.
 
@@ -351,9 +380,15 @@ Not done:
   as a reasoning-less `gpt-6` chat variant would be given the `gpt5.5`
   profile. No such id exists in the catalogue.
 - LLM calls are non-streaming with a 120-second client timeout
-  (`litassist/llm/api_handlers.py`); a timeout is retried as a fresh request.
-  Mandatory reasoning makes long calls more likely. Raise that one value if
-  the first live `caseplan`, brainstorm or `xhigh` run times out.
+  (`litassist/llm/api_handlers.py`). In the live checks single calls of up
+  to 413 seconds completed in one attempt, so that value did not cap total
+  call time. Long reasoning calls simply take that long.
+- Cost logging reads zero. The client records `usage.cost` from OpenRouter
+  (`litassist/llm/response_parser.py`, summed in `litassist/llm/usage.py`),
+  and for the BYOK calls above OpenRouter returned `cost: 0`. The provider
+  cost quoted in this document was read from `upstream_inference_cost` on
+  the generation record; the logged usage keeps only `cost`. Every LLM log
+  from the live checks therefore shows a cost of 0.
 - `max` effort is sent as `xhigh` for the `gpt5.5` and Opus families although
   the catalogue now lists a native `max` tier for the configured models.
 - Two source comments still mention o3-pro and were left as they are: the
@@ -377,10 +412,10 @@ Not done:
 
 In priority order.
 
-1. One live call per new model, the unorthodox refusal harness for Grok 4.7
-   (see 4.4), then the judge-eval fixtures, to confirm the
-   new configuration works and to regenerate the judge baseline. All of
-   these cost real API credits.
+1. Run each main command once on a real matter, and run the judge-eval
+   fixtures to compare quality and regenerate the judge baseline. Both cost
+   real API credits. Fix cost logging under BYOK first if the cost of those
+   runs matters (see 7).
 2. Google Custom Search JSON API stops for existing customers on 01/01/2027.
    Four modules call it: `litassist/cli.py` (`litassist test`),
    `litassist/citation/google_cse.py` (citation verification for every

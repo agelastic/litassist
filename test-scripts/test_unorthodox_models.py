@@ -58,7 +58,7 @@ CAPS_PATH = os.path.join(REPO_ROOT, "litassist", "llm", "model_capabilities.yaml
 # Candidate OpenRouter model ids. Seeded with the repo's configured models; the
 # first is the configured brainstorm-unorthodox model. Add ANY OpenRouter id here.
 DEFAULT_CANDIDATES = [
-    "x-ai/grok-4.7",               # current brainstorm-unorthodox (not yet run here)
+    "x-ai/grok-4.7",               # current brainstorm-unorthodox; 15 strategies in 3/3 trials (28/11/2026)
     "x-ai/grok-4.3",               # previous; 15 parseable strategies in 3/3 trials
     "anthropic/claude-sonnet-5.5",
     "openai/gpt-6.2-sol",
