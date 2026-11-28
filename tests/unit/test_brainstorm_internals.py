@@ -217,12 +217,11 @@ Pursue misleading conduct claim while simultaneously filing ombudsman complaint.
                 "brainstorm", "analysis"
             )
 
-            # The facts size cap must be derived from the BINDING stage -- the
-            # analysis model that receives facts+orthodox+unorthodox -- not the
-            # orthodox-generation model.
-            mock_factory_core.get_input_budget_for_command.assert_called_with(
-                "brainstorm", "analysis"
-            )
+            # The facts size cap must consult every stage's model.
+            for sub_type in ("orthodox", "unorthodox", "analysis"):
+                mock_factory_core.get_input_budget_for_command.assert_any_call(
+                    "brainstorm", sub_type
+                )
 
             # Verify output contains all sections
             output = result.output

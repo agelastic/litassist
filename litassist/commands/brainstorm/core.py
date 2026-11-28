@@ -510,17 +510,17 @@ def brainstorm(facts, side, area, research, verify, output):
         click.echo(warning_message(mt_warning))
     matter_posture = matter_type_posture(matter_type)
 
-    # Check file size to prevent token limit issues. The binding consumer is the
-    # analysis stage (facts + orthodox + unorthodox go to brainstorm-analysis),
-    # so size the cap against THAT stage -- not the orthodox-generation model.
-    # Reads the analysis model's window from model_capabilities.yaml, so it
-    # scales with whichever model is routed. It does not check the orthodox or
-    # unorthodox models. Their windows are currently slightly smaller than the
-    # analysis model's, so for them this cap leaves less than the 20% reserve
-    # get_input_budget_for_command documents; accepted while the gap is small.
+    # Check file size to prevent token limit issues. The facts go to all three
+    # stages (the analysis stage also receives the orthodox and unorthodox
+    # output), so cap them against the smallest of the three models' input
+    # budgets. Budgets come from model_capabilities.yaml, so the cap follows
+    # whichever models are routed.
     validate_file_size_limit(
         facts,
-        LLMClientFactory.get_input_budget_for_command("brainstorm", "analysis"),
+        min(
+            LLMClientFactory.get_input_budget_for_command("brainstorm", sub_type)
+            for sub_type in ("orthodox", "unorthodox", "analysis")
+        ),
         "Case facts",
     )
 

@@ -70,10 +70,14 @@ brainstorm-orthodox:
   disable_tools: true
 
 brainstorm-unorthodox:
-  # grok-4.3: grok-4.20 refused ~2/3 of unorthodox eval trials on the
+  # grok-4.7 has NOT been run through the refusal harness
+  # (test-scripts/test_unorthodox_models.py). History on this prompt:
+  # grok-4.20 refused ~2/3 of unorthodox eval trials on the
   # disciplinary/complaint framing even after the prompt reword; grok-4.3
-  # produced 15 parseable strategies in 3/3 trials (test_unorthodox_models.py).
-  model: "x-ai/grok-4.3"
+  # produced 15 parseable strategies in 3/3 trials. If 4.7 refuses, set the
+  # model back to "x-ai/grok-4.3", then run `litassist refresh` and pytest.
+  # Reasoning is mandatory on 4.7 and defaults to high; no effort is set here.
+  model: "x-ai/grok-4.7"
   temperature: 0.8
   top_p: 0.95
   min_p: 0.05
