@@ -6,6 +6,8 @@ Single record of the November 2026 maintenance work: what was audited, what
 was changed, how it was checked, and what is still open. Later work in this
 series is added here rather than in new report files.
 
+Branch: `chore/model-update-2026-11`. Nothing has been pushed.
+
 ## 1. Starting point (28/11/2026)
 
 - Last commit on `master` was `fab7282` (24/07/2026). The unit suite passed
@@ -16,57 +18,58 @@ series is added here rather than in new report files.
 - The other five configured models were still listed with no expiry, but each
   had newer releases in the same family.
 - `model_profiles.py` did not recognise GPT-5.6+, GPT-6.x or Claude 5.x ids, so
-  none of those could be configured safely (details in 2.3).
+  none of those could be configured safely (details in 3.3).
 
-## 2. Changes
+## 2. Model routing now
 
-Branch: `chore/model-update-2026-11`. Nothing has been pushed.
+`litassist/llm/model_configs.yaml` is the source of truth; this table is a
+snapshot of it after step 2. Context and price are from
+`litassist/llm/model_capabilities.yaml` (USD per million tokens, input /
+output).
 
-### 2.1 Model routing (`litassist/llm/model_configs.yaml`)
+| Model | Keys | Context | Price |
+|---|---|---|---|
+| `anthropic/claude-sonnet-5.5` | 12: `extractfacts`, `brainstorm-orthodox`, `digest-summary`, `digest-issues`, `verify-reasoning`, `caseplan-assessment`, `cove`, `cove-questions`, `cove-verify`, `cove-final`, `faithfulness-claims`, `faithfulness-addendum` | 1,000,000 | 2 / 10 |
+| `openai/gpt-6.2-sol` | 11: `brainstorm-analysis`, `counselnotes`, `barbrief`, `verification`, `verification-heavy`, `verify-reasoning-heavy`, `verify-soundness-heavy`, `judge-eval`, `cove-answers`, `cove-answers-heavy`, `faithfulness-align` | 1,050,000 | 2 / 10 |
+| `anthropic/claude-opus-5.5` | 4: `strategy`, `draft`, `verify-soundness`, `caseplan` | 1,000,000 | 4 / 20 |
+| `google/gemini-4-hydrogen` | 4: `updatefacts`, `lookup`, `lookup-irac`, `lookup-broad` | 1,048,576 | 1.50 / 7.50 |
+| `x-ai/grok-4.3` | 1: `brainstorm-unorthodox` | 1,000,000 | 1.25 / 2.50 |
 
-| Config key | Before | After |
+None of these ids carried an `expiration_date` in the catalogue on
+28/11/2026.
+
+## 3. Step 1: retire o3-pro on models that already worked (commit `b137111`)
+
+### 3.1 Routing
+
+| Config key | Before | After step 1 |
 |---|---|---|
 | `draft` | `openai/o3-pro` | `anthropic/claude-opus-4.7` |
 | `barbrief` | `openai/o3-pro` | `openai/gpt-5.5` |
 | `counselnotes` | `openai/o3-pro` | `openai/gpt-5.5` |
 | `brainstorm-analysis` | `openai/o3-pro` | `openai/gpt-5.5` |
-| `strategy-analysis` | `openai/o3-pro` | removed (see 2.2) |
-| `updatefacts` | `google/gemini-3.5-flash` | `google/gemini-3.6-flash` |
-| `lookup` | `google/gemini-3.5-flash` | `google/gemini-3.6-flash` |
-| `lookup-irac` | `google/gemini-3.5-flash` | `google/gemini-3.6-flash` |
-| `lookup-broad` | `google/gemini-3.5-flash` | `google/gemini-3.6-flash` |
-
-No decoding parameter was added to or removed from a moved key, as the header
-of that file requires. Unchanged: `anthropic/claude-sonnet-4.6` (12 keys),
-`anthropic/claude-opus-4.7` (`strategy`, `verify-soundness`, `caseplan`),
-`openai/gpt-5.5` (8 keys including `judge-eval`), `x-ai/grok-4.3`.
+| `strategy-analysis` | `openai/o3-pro` | removed (see 3.2) |
+| `updatefacts`, `lookup`, `lookup-irac`, `lookup-broad` | `google/gemini-3.5-flash` | `google/gemini-3.6-flash` |
 
 Selection rule for this step: only models that were already configured and
 already had a correct parameter profile, so the swap could land before the
-cut-off with no Python change. It is a least-change choice, not a quality
-ranking; no evaluation was run.
+cut-off with no Python change. It was a least-change choice, not a quality
+ranking, and it is the configuration to fall back to if step 2 misbehaves.
+To fall back, restore the two YAML files without reverting this document
+(`git checkout b137111 -- litassist/llm/model_configs.yaml
+litassist/llm/model_capabilities.yaml`), then run pytest and
+`litassist refresh`. The step 1 configuration was not exercised on live
+calls either.
 
-Reasons for the targets:
+`draft` went to Opus, not GPT, because draft output is checked by the inline
+verifier (`verification` / `verification-heavy`,
+`litassist/verification_chain.py:84-86`) and scored by `judge-eval`, and both
+of those run on the GPT model. That separation is kept in step 2.
 
-- Both replacement models already had correct parameter profiles, so the
-  o3-pro swap needed no Python change and could land before the cut-off.
-- `draft` went to Opus 4.7, not GPT-5.5, because draft output is checked by
-  the inline verifier (`verification` / `verification-heavy`,
-  `litassist/verification_chain.py:84-86`) and scored by `judge-eval`, and
-  both of those run on GPT-5.5. Opus 4.7 is also the `verify-soundness`
-  model, so a draft later passed to standard `litassist verify` (without
-  `--heavy`) has its soundness checked by the model that wrote it. That
-  check is a separate, opt-in command.
-- `brainstorm-analysis` on GPT-5.5 is verified by GPT-5.5 when
-  `brainstorm --verify` is used. Accepted as a known limit; `--verify` is
-  opt-in.
-- Gemini 3.6 Flash has the same `supported_parameters`, context window
-  (1,048,576) and effort tiers as 3.5 Flash in the catalogue, at
-  USD 0.75 / 3.75 per million tokens against 1.50 / 9.00. Google's
-  deprecations page, as read on 28/11/2026, says requests to the 3.5 Flash
-  endpoint are already routed to 3.6 Flash.
+No decoding parameter was added to or removed from a moved key, as the header
+of `model_configs.yaml` requires.
 
-### 2.2 Removed `strategy-analysis`
+### 3.2 Removed `strategy-analysis`
 
 No code requests this key. `git grep` finds it only in `model_configs.yaml`
 and docs; `strategy/core.py` calls `for_command("strategy")` only. It was
@@ -74,7 +77,7 @@ removed rather than repointed because `litassist test` and `litassist refresh`
 check every configured id against the catalogue and fail if one is missing,
 so a dead key holding a retired id would break both commands.
 
-### 2.3 Family dispatch (`litassist/llm/model_profiles.py`)
+### 3.3 Family dispatch (`litassist/llm/model_profiles.py`)
 
 Two patterns were widened. No profile, family name or effort map was added.
 
@@ -97,13 +100,13 @@ Before the change:
 
 After the change both groups reuse an existing profile: reasoning effort is
 sent (`max` and `xhigh` map to `xhigh`), `verbosity` is sent, and
-`temperature`, `top_p` and `top_k` are dropped.
+`temperature`, `top_p` and `top_k` are dropped. Step 2 depends on this.
 
 The family keys keep their old names, so `claude_opus_4_8` now also means
 "Claude 5.x" and `gpt5.5` also means "GPT-5.6+ and GPT-6.x". Renaming them
 would touch `parameter_handler.py` and the tests for no change in behaviour.
 
-### 2.4 Tests
+### 3.4 Tests
 
 - `tests/unit/test_model_config_sampling.py`: the guard now also fails when a
   config sets `thinking_effort` for a model whose capabilities list
@@ -114,20 +117,11 @@ would touch `parameter_handler.py` and the tests for no change in behaviour.
   ids did not move, and check the filtered parameters for
   `anthropic/claude-sonnet-5.5` and `openai/gpt-6.2-sol`.
 
-### 2.5 Regenerated capabilities
-
-`litassist refresh` was run after the YAML change. It rewrote
-`litassist/llm/model_capabilities.yaml` from the live catalogue: `o3-pro` and
-`gemini-3.5-flash` entries dropped, `gemini-3.6-flash` added, and
-`supported_parameters` for the remaining models updated to what OpenRouter
-lists now.
-
-### 2.6 Comments corrected
+### 3.5 Comments corrected
 
 - `litassist/commands/brainstorm/core.py`: the facts-size guard comment said
-  the analysis stage is routed to the smallest-window model. That is no longer
-  true (GPT-5.5 has 1,050,000 tokens; the orthodox and unorthodox models have
-  1,000,000). The comment now states what the guard does and does not cover.
+  the analysis stage is routed to the smallest-window model, which stopped
+  being true. The comment now states what the guard does and does not cover.
   The code is unchanged.
 - `tests/unit/test_brainstorm_internals.py` and
   `tests/unit/test_model_parameters.py`: comments no longer name o3-pro as a
@@ -137,60 +131,170 @@ lists now.
   has no `max` effort tier (the catalogue now lists one; sending it is
   untested, so `max` still maps to `xhigh`).
 
-## 3. Behaviour changes to expect
+## 4. Step 2: newest model in each line
 
-These follow from leaving the `openai_reasoning` family (o3-pro), read from
-source:
+### 4.1 Routing
 
-- `draft`, `barbrief`, `counselnotes` and the brainstorm analysis stage now
-  receive a real system message. For o3-pro the system prompt was merged into
-  the first user message with the `base.australian_law` and
-  `base.anti_injection` prompts only; other families also get
-  `base.anti_hallucination` (`litassist/llm/client.py:100-177`).
+| Before step 2 | After step 2 | Keys |
+|---|---|---|
+| `openai/gpt-5.5` | `openai/gpt-6.2-sol` | 11 |
+| `anthropic/claude-sonnet-4.6` | `anthropic/claude-sonnet-5.5` | 12 |
+| `anthropic/claude-opus-4.7` | `anthropic/claude-opus-5.5` | 4 |
+| `google/gemini-3.6-flash` | `google/gemini-4-hydrogen` | 4 |
+
+`x-ai/grok-4.3` is not part of this step (see 8). No Python changed;
+`model_capabilities.yaml` was regenerated with `litassist refresh`. No
+decoding parameter was removed. One was added: `thinking_effort: "low"` on
+`caseplan-assessment` (see 5). Comments in `model_configs.yaml` that named
+the old models were updated; the `extractfacts` comment now says that its
+`temperature` and `top_p` are not sent, and the `updatefacts` comment no
+longer calls its model the cheapest configured one.
+
+### 4.2 How the targets were chosen
+
+The rule was "the newest release in the same vendor line", read from the
+OpenRouter catalogue on 28/11/2026 (release dates below are the catalogue
+`created` date in UTC). Where a line has several tiers, the tier was chosen
+as follows.
+
+- OpenAI: `gpt-6.2-sol`, released 17/11/2026. The catalogue describes Sol as
+  positioned below the 6.2 flagship, `gpt-6.2-astra` (8 / 40). Sol was chosen
+  for all eleven keys on price; Astra was not evaluated. The `-pro` ids are
+  the same model served in a mode the catalogue says "spends far more", and
+  were not used.
+- Anthropic: `claude-sonnet-5.5` (28/09/2026) and `claude-opus-5.5`
+  (22/09/2026) are the newest Sonnet and Opus. The Fable ids are a separate,
+  dearer tier (8 / 40 and up) and were not used.
+- Google: the newest text model named Flash is `gemini-3.8-flash`
+  (0.825 / 4.125). The Gemini 4 family (October and November 2026) does not
+  use the Flash name; the catalogue describes `gemini-4-hydrogen`
+  (12/11/2026) as that family's high-efficiency workhorse, so it was taken
+  as the successor to the Flash role. `gemini-4-neon` (18/11/2026, 3 / 15,
+  described as fast and mid-priced) is six days newer and was passed over on
+  tier, not on date. `gemini-3.8-flash` is the cheaper alternative if
+  Hydrogen disappoints.
+
+No evaluation was run for any of these. The choices rest on catalogue
+metadata (release date, tier description, supported parameters, price), not
+on measured quality for Australian legal work.
+
+### 4.3 Request shape per key
+
+Every config key was passed through `get_model_parameters` and compared with
+the regenerated capabilities. All 32 keys send only parameters their model
+lists, except that `brainstorm-unorthodox` also forwards `min_p` and
+`repetition_penalty`, which Grok 4.3 does not list (deliberate and unchanged;
+see the `model_configs.yaml` header). Every configured `thinking_effort`
+reaches the model.
+
+- Claude 5.5 keys (16): reasoning effort as configured (`max` sent as
+  `xhigh`), `verbosity` where configured, no sampling parameters.
+- GPT-6.2 Sol keys (11): the same.
+- Gemini 4 Hydrogen keys (4): reasoning effort, `temperature` and `top_p` as
+  configured; `verbosity` is not sent (dropped for the `google` family;
+  Hydrogen does not list it either).
+- Grok 4.3 key (1): unchanged.
+
+## 5. Behaviour changes to expect
+
+Relative to `master` at `fab7282`. Read from source and the catalogue; not
+observed on live calls.
+
+- Sampling. `temperature` and `top_p` are no longer sent for any Claude or GPT
+  key, 27 of the 32. On `master` the twelve Sonnet 4.6 keys still had
+  `temperature` sent (`top_p` was dropped by the not-both rule). That
+  includes `extractfacts` at `temperature: 0` and `brainstorm-orthodox` at
+  0.7. Only the four Gemini keys and the Grok key still have sampling sent.
+  No Claude model newer than Sonnet 4.6 lists a sampling parameter, so this
+  is the price of moving Sonnet at all.
+- Reasoning is mandatory on Sonnet 5.5 and Opus 5.5 (catalogue default tier
+  `high`) and cannot be switched off: `low` is the lowest tier that takes
+  effect, and `thinking_effort: "none"` sends nothing, which leaves the
+  default. On `master`, `caseplan` and `caseplan-assessment` set no
+  `thinking_effort` and ran on models where reasoning was optional.
+  `caseplan-assessment` now sets `low` to stay a rapid scoping call.
+  `caseplan` still sets none and so reasons at the provider default; expect
+  it to be slower and dearer per call.
+- System message. `draft`, `barbrief`, `counselnotes` and the brainstorm
+  analysis stage now receive a real system message. For o3-pro the system
+  prompt was merged into the first user message with the
+  `base.australian_law` and `base.anti_injection` prompts only; other
+  families also get `base.anti_hallucination`
+  (`litassist/llm/client.py:100-177`).
 - `verbosity: "high"` on `draft` and `barbrief` now reaches the model. It was
   dropped for the `openai_reasoning` family (the verbosity skip set in
   `litassist/llm/parameter_handler.py`).
-- Context windows for these commands grow from 200,000 tokens to 1,000,000
-  (Opus 4.7) or 1,050,000 (GPT-5.5). Size limits derived from the window grow
-  with them: the draft preflight limit (`litassist/commands/draft/core.py`,
-  70% of the window)
-  and the input budgets from `LLMClientFactory.get_input_budget_for_command`
-  (80% of the window).
-- Listed price per million tokens (input / output, USD) for the four moved
-  commands: 20 / 80 before; 5 / 30 on GPT-5.5 and 5 / 25 on Opus 4.7 after.
-  The catalogue lists GPT-5.5 at 10 / 45 for prompts above 272,000 tokens;
-  `model_capabilities.yaml` records only the base price.
+- Context windows for the four ex-o3-pro commands grow from 200,000 tokens to
+  1,000,000 (Opus 5.5) or 1,050,000 (GPT-6.2 Sol). Size limits derived from
+  the window grow with them: the draft preflight limit in
+  `litassist/commands/draft/core.py` (70% of the window) and the input
+  budgets from `LLMClientFactory.get_input_budget_for_command` (80%).
+- `judge-eval` now runs on GPT-6.2 Sol. The stored scores in
+  `test-scripts/judge_eval/baseline/baseline_scores.yaml` were produced by the
+  GPT-5.5 judge, so a regression comparison against them is not meaningful
+  until the baseline is regenerated (`test-scripts/test_judge_eval.py
+  --update-baseline`, real API cost).
+- Separation between generator and checker is kept: `draft` (Opus 5.5) is
+  verified and judged by GPT-6.2 Sol; the CoVe answer stage (GPT-6.2 Sol)
+  differs from the question, verify and final stages (Sonnet 5.5);
+  `faithfulness-align` (GPT-6.2 Sol) differs from `faithfulness-claims`
+  (Sonnet 5.5). Two overlaps involving the moved commands remain and are
+  accepted because both checks are opt-in: `brainstorm --verify` checks the
+  analysis stage with the model that wrote it, and standard
+  `litassist verify` (without `--heavy`) runs soundness on Opus 5.5, the
+  draft, strategy and caseplan model. Checks of Sonnet output by Sonnet
+  stages existed before and are unchanged.
 
-Any change in output quality should be read with the first two points in
-mind: the prompt structure changed as well as the model.
+Listed prices, USD per million tokens (input / output):
 
-## 4. Verification
+| Role | On `master` | Now |
+|---|---|---|
+| ex-o3-pro commands | 20 / 80 | 2 / 10 (GPT-6.2 Sol) or 4 / 20 (Opus 5.5, `draft`) |
+| GPT keys | 5 / 30 | 2 / 10 |
+| Sonnet keys | 3 / 15 | 2 / 10 |
+| Opus keys | 5 / 25 | 4 / 20 |
+| Gemini keys | 1.50 / 9.00 | 1.50 / 7.50 |
 
-- Unit tests: 589 passed (586 existing plus 3 new). 567 were run from a
-  scratch working directory so that test artefacts did not land in the repo's
-  `outputs/`; the 22 parametrised cases in `test_prompt_validation.py` resolve
-  paths against the working directory and were run from the repo root.
+Against step 1 (`gemini-3.6-flash`, 0.75 / 3.75) the Gemini keys cost twice
+as much. The catalogue lists GPT-6.2 Sol at 4 / 15 for prompts above 272,000
+tokens;
+`model_capabilities.yaml` records only the base price. Per-call cost also
+depends on reasoning tokens, which were not measured.
+
+## 6. Verification
+
+- Unit tests: 589 passed (586 existing plus 3 new) after each step. 567 were
+  run from a scratch working directory so that test artefacts did not land in
+  the repo's `outputs/`; the 22 parametrised cases in
+  `test_prompt_validation.py` resolve paths against the working directory and
+  were run from the repo root.
 - `ruff check` with the repo venv's ruff (0.11.9): clean.
 - `yamllint` on both YAML files: clean.
-- Routing check: every `openai/`, `anthropic/`, `google/` and `x-ai/` id in
-  the catalogue snapshot of 28/11/2026 (121 ids, `:batch` variants excluded)
-  was passed through `get_model_parameters` with `temperature`, `top_p`,
-  `thinking_effort: max` and `verbosity: high`, and compared with the id's
-  `supported_parameters` and `supported_efforts`. Ids with a mismatch
-  (sampling sent but not listed, reasoning listed but not sent, or an effort
-  tier not listed) fell from 50 to 22. No configured id changed family.
-  `verbosity` sent to a model that does not list it was not counted, because
-  the parameter layer deliberately does not gate verbosity on the catalogue.
+- Per-key request check after step 2: see 4.3.
+- Routing check after step 1: every `openai/`, `anthropic/`, `google/` and
+  `x-ai/` id in the catalogue snapshot of 28/11/2026 (121 ids, `:batch`
+  variants excluded) was passed through `get_model_parameters` with
+  `temperature`, `top_p`, `thinking_effort: max` and `verbosity: high`, and
+  compared with the id's `supported_parameters` and `supported_efforts`. Ids
+  with a mismatch (sampling sent but not listed, reasoning listed but not
+  sent, or an effort tier not listed) fell from 50 to 22. `verbosity` sent to
+  a model that does not list it was not counted, because the parameter layer
+  deliberately does not gate verbosity on the catalogue.
+- Step 1 was reviewed before commit by two independent reviewers (routing
+  correctness; this document against the source). Their findings were all
+  low severity and are folded in.
 
 Not done:
 
-- No live LLM call was made. Whether OpenRouter rejects or strips an
-  unsupported sampling parameter was not tested.
+- No live LLM call has been made to any of the four new models. Whether
+  OpenRouter rejects or strips an unsupported parameter, and whether any of
+  the new ids needs a provider key (BYOK), is not known; the catalogue does
+  not expose BYOK status.
 - `litassist test` was not run.
 - The judge-eval harness was not run, so there is no quality comparison
-  between o3-pro and its replacements on the Harper fixtures.
+  between any old model and its replacement.
 
-## 5. Known limits left in place
+## 7. Known limits left in place
 
 - `BYOK_REQUIRED_MODELS` in `litassist/cli.py` still lists `openai/o3-pro`.
   The reminder only fires for configured models, so the entry is inert.
@@ -201,40 +305,51 @@ Not done:
   `gpt-5-mini`, `gpt-5-nano`, `gpt-5-image*`, `gpt-chat-latest`, `gpt-oss-*`
   and `google/gemma-4-*`. Check with `litassist refresh` and the sampling
   guard test before configuring any of them.
-- The brainstorm facts guard is sized against the analysis model only
-  (see 2.6). Its cap is 2,940,000 characters, about 84% of the
-  1,000,000-token windows of the orthodox and unorthodox models.
-- `:batch` variants of Opus 4.7/4.8 and of `gpt-5` / `gpt-5-pro` fall through
-  to sampling families. They are batch-endpoint ids and are never configured.
+- Several `:batch` variants (for example of Opus 4.7/4.8 and of `gpt-5` /
+  `gpt-5-pro`) fall through to the wrong family. They are batch-endpoint ids
+  and are never configured.
 - The widened patterns are prefix matches (`re.match`), so a future id such
   as a reasoning-less `gpt-6` chat variant would be given the `gpt5.5`
   profile. No such id exists in the catalogue.
+- The brainstorm facts guard is sized against the analysis model only. Its
+  cap is 2,940,000 characters (840,000 tokens at 3.5 characters per token),
+  about 84% of the 1,000,000-token windows of the orthodox and unorthodox
+  models.
+- LLM calls are non-streaming with a 120-second client timeout
+  (`litassist/llm/api_handlers.py`); a timeout is retried as a fresh request.
+  Mandatory reasoning makes long calls more likely. Raise that one value if
+  the first live `caseplan` or `xhigh` run times out.
+- `max` effort is sent as `xhigh` for the `gpt5.5` and Opus families although
+  the catalogue now lists a native `max` tier for the configured models.
 - Two source comments still mention o3-pro and were left as they are: the
   rationale for the 70% draft preflight in
   `litassist/commands/draft/core.py`, and the BYOK example in
   `litassist/prompts/capabilities.yaml`.
-- `max` effort is sent as `xhigh` for the `gpt5.5` and Opus families although
-  the catalogue now lists a native `max` tier for several of them.
-- Documentation still names `o3-pro` and `gemini-3.5-flash` as current. About
-  160 references across some 20 files under `README.md`, `INSTALLATION.md`,
-  `CLAUDE.md`, `docs/user/` and `docs/development/` were left untouched;
-  `model_configs.yaml` is the source of truth. `README.md` line 144 (BYOK
-  note listing the o3-pro commands) and the model tables in
-  `docs/development/MODEL_CONFIGURATION.md` and
-  `docs/user/LitAssist_Reference_Manual.md` are the most visible ones. The
-  cleaner fix is to replace those tables with a pointer to the YAML, which is
-  a separate piece of work. `CLAUDE.md` requires that documentation pass
-  before a pull request is opened.
+- Documentation is stale. Every model table and per-command model line under
+  `README.md`, `INSTALLATION.md`, `docs/user/` and `docs/development/` names
+  models that are no longer configured, and `README.md` and `CLAUDE.md`
+  still use o3-pro as their BYOK example. None of it was edited;
+  `model_configs.yaml` is the source of truth. The cleaner fix is to replace
+  those tables with a pointer to the YAML, which is a separate piece of work.
+  `CLAUDE.md` requires that documentation pass before a pull request is
+  opened.
 - `CHANGELOG.md` and `TODO.md` were not edited; this file is the record.
 - Pull requests #97 and #98 (model reviews from July and September 2026)
   recommend replacement ids that have since been superseded and can be
   closed.
 
-## 6. Open items from the audit, not started
+## 8. Open items, not started
 
-In priority order.
+Next step: `brainstorm-unorthodox` is still on `x-ai/grok-4.3`; the newest
+Grok is `x-ai/grok-4.7` (500,000-token window, mandatory reasoning, 2 / 6).
+The brainstorm facts guard then has to cover the unorthodox model's window.
 
-1. Google Custom Search JSON API stops for existing customers on 01/01/2027.
+The rest, in priority order.
+
+1. One live call per new model, then the judge-eval fixtures, to confirm the
+   new configuration works and to regenerate the judge baseline. Both cost
+   real API credits.
+2. Google Custom Search JSON API stops for existing customers on 01/01/2027.
    Four modules call it: `litassist/cli.py` (`litassist test`),
    `litassist/citation/google_cse.py` (citation verification for every
    command), `litassist/citation_context.py` and
@@ -242,33 +357,31 @@ In priority order.
    backend; citation verification falls back only to direct AustLII URLs.
    The migration plan in `docs/development/GOOGLE_CSE_MIGRATION_PLAN.md` has
    not been started.
-2. `litassist/citation/google_cse.py` catches every exception and returns
+3. `litassist/citation/google_cse.py` catches every exception and returns
    "not found", which `verify.py` then caches. A quota error or the shutdown
-   in item 1 will be reported as an unverifiable citation.
-3. AustLII fetches were challenged by Cloudflare (HTTP 403) on 28/11/2026 for
+   in item 2 will be reported as an unverifiable citation.
+4. AustLII fetches were challenged by Cloudflare (HTTP 403) on 28/11/2026 for
    plain `requests` and for `curl_cffi` with both `chrome136` and `chrome`.
    Not yet known whether that is specific to this network.
-4. As observed on 28/11/2026, a fresh install resolves `openai` 3.60, under
-   which five tests in
-   `tests/unit/test_llm_retry_logic.py` fail because they build SDK
-   exceptions from bare `Mock()` objects. Runtime code is not affected.
-5. The local `.git/hooks/pre-commit` calls whatever `ruff` and `pytest` are
+5. As observed on 28/11/2026, a fresh install resolves `openai` 3.60, under
+   which five tests in `tests/unit/test_llm_retry_logic.py` fail because they
+   build SDK exceptions from bare `Mock()` objects. Runtime code is not
+   affected.
+6. The local `.git/hooks/pre-commit` calls whatever `ruff` and `pytest` are
    first on `PATH`, and skips pytest for YAML-only commits. There is no ruff
    configuration, so a current ruff reports about 1,188 findings that ruff
    0.11.9 does not.
-6. Unit tests write command outputs into `outputs/` under the working
+7. Unit tests write command outputs into `outputs/` under the working
    directory, mixing test artefacts with real outputs.
-7. `litassist test` and `litassist refresh` check that configured ids exist
+8. `litassist test` and `litassist refresh` check that configured ids exist
    but do not report `expiration_date`.
-8. Further model moves, each needing an evaluation run first:
-   `openai/gpt-5.5` to `openai/gpt-6.2-sol` for the verification keys, with
-   `judge-eval` moved last and re-baselined; Sonnet 4.6 and Opus 4.7 to their
-   5.5 successors. `extractfacts` would lose `temperature: 0` on any Claude
-   newer than Sonnet 4.6. Grok 4.3 stays unless the refusal harness passes on
-   a newer release.
-9. Smaller items: unused `aiohttp` and `reportlab` in `requirements.txt`;
-   `pytz` replaceable by `zoneinfo`; CI runs only on pull requests with
-   action versions three majors old; neutral-citation patterns cannot match
-   court codes containing digits (`FedCFamC*`); `docs/legislation/FOIA.md` is
-   a superseded compilation; `ROADMAP.md` and `TODO.md` carry items for
-   features that were removed.
+9. Model tuning left open: an explicit `thinking_effort` for `caseplan`;
+   `gpt-6.2-astra` for the `-heavy` keys; whether
+   `extractfacts` needs a prompt change now that `temperature: 0` is not
+   applied.
+10. Smaller items: unused `aiohttp` and `reportlab` in `requirements.txt`;
+    `pytz` replaceable by `zoneinfo`; CI runs only on pull requests with
+    action versions three majors old; neutral-citation patterns cannot match
+    court codes containing digits (`FedCFamC*`); `docs/legislation/FOIA.md`
+    is a superseded compilation; `ROADMAP.md` and `TODO.md` carry items for
+    features that were removed.

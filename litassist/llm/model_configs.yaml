@@ -9,7 +9,7 @@
 #   - litassist/llm/parameter_handler.py (+ model_profiles.py) adapts them per
 #     family at call time: it maps thinking_effort, keeps/drops verbosity, and
 #     drops sampling params NOT in a family's `allowed` profile (e.g.
-#     temperature/top_p for the GPT-5 / o3 reasoning families and Opus 4.7/4.8);
+#     temperature/top_p for the GPT-5/6 families, Opus 4.7/4.8 and Claude 5.x);
 #   - the OpenRouter-extension sampling params (min_p, top_a, repetition_penalty)
 #     are NOT dropped by that layer - they are forwarded for every model and
 #     OpenRouter / the provider ignores the ones it does not support.
@@ -25,9 +25,12 @@
 # staged, so a YAML-only model swap that breaks them would otherwise commit green.
 
 # extractfacts: deterministic structured extraction from legal documents.
-# Anthropic family chosen because temperature/top_p are honoured (GPT-5 family strips them).
+# Sonnet 5.5 accepts no sampling params, so temperature/top_p below are NOT sent
+# (no Claude newer than Sonnet 4.6 honours them). They stay as the recorded
+# intent; consistency now rests on the prompt and the fixed 10-heading
+# structure, which bounds layout but not wording.
 extractfacts:
-  model: "anthropic/claude-sonnet-4.6"
+  model: "anthropic/claude-sonnet-5.5"
   temperature: 0
   top_p: 0.15
   thinking_effort: "high"
@@ -35,14 +38,14 @@ extractfacts:
   disable_tools: true
 
 # updatefacts: mechanical merge of already-condensed source material (digest /
-# extractfacts output) into the 10-heading case_facts structure. Uses the
-# cheapest configured model because the work is reorganisation, not heavy
-# reasoning; gemini-3.6-flash's 1M window also suits folding in several files at
+# extractfacts output) into the 10-heading case_facts structure. Uses a
+# low-cost model because the work is reorganisation, not heavy
+# reasoning; gemini-4-hydrogen's 1M window also suits folding in several files at
 # once. enforce_citations off - citations arrive pre-verified from upstream
 # commands and merging must not re-trigger verification on placeholder text.
 # Low temperature/top_p to keep the merge faithful to the source facts.
 updatefacts:
-  model: "google/gemini-3.6-flash"
+  model: "google/gemini-4-hydrogen"
   temperature: 0.2
   top_p: 0.3
   thinking_effort: "low"
@@ -50,7 +53,7 @@ updatefacts:
   disable_tools: true
 
 strategy:
-  model: "anthropic/claude-opus-4.7"
+  model: "anthropic/claude-opus-5.5"
   temperature: 0.7
   top_p: 0.95
   thinking_effort: "max"
@@ -59,7 +62,7 @@ strategy:
   disable_tools: true
 
 brainstorm-orthodox:
-  model: "anthropic/claude-sonnet-4.6"
+  model: "anthropic/claude-sonnet-5.5"
   temperature: 0.7
   top_p: 0.95
   thinking_effort: "medium"
@@ -79,20 +82,20 @@ brainstorm-unorthodox:
   disable_tools: true
 
 brainstorm-analysis:
-  # Shares gpt-5.5 with `verification`, so `brainstorm --verify` checks this
+  # Shares gpt-6.2-sol with `verification`, so `brainstorm --verify` checks this
   # stage's output with the model that wrote it. Accepted: --verify is opt-in.
-  model: "openai/gpt-5.5"
+  model: "openai/gpt-6.2-sol"
   temperature: 0.7
   top_p: 0.9
   thinking_effort: "high"
   disable_tools: true
 
 draft:
-  # Opus rather than gpt-5.5 so the generator differs from the inline verifier
+  # Opus rather than GPT so the generator differs from the inline verifier
   # (verification / verification-heavy) and from judge-eval, which both run on
-  # gpt-5.5. Standard `litassist verify` soundness (verify-soundness) is also
-  # Opus 4.7; that check is a separate opt-in command.
-  model: "anthropic/claude-opus-4.7"
+  # gpt-6.2-sol. Standard `litassist verify` soundness (verify-soundness) is
+  # also Opus 5.5; that check is a separate opt-in command.
+  model: "anthropic/claude-opus-5.5"
   temperature: 0.7
   top_p: 0.95
   thinking_effort: "high"
@@ -100,14 +103,14 @@ draft:
   disable_tools: true
 
 digest-summary:
-  model: "anthropic/claude-sonnet-4.6"
+  model: "anthropic/claude-sonnet-5.5"
   temperature: 0.2
   top_p: 0.3
   thinking_effort: "medium"
   disable_tools: true
 
 digest-issues:
-  model: "anthropic/claude-sonnet-4.6"
+  model: "anthropic/claude-sonnet-5.5"
   temperature: 0.5
   top_p: 0.8
   thinking_effort: "high"
@@ -117,7 +120,7 @@ digest-issues:
 # Gemini chosen for 1M context, low hallucination rate, and configurable thinking levels.
 # OpenRouter provider fallback covers transient outages.
 lookup:
-  model: "google/gemini-3.6-flash"
+  model: "google/gemini-4-hydrogen"
   temperature: 0.2
   top_p: 0.4
   thinking_effort: "low"
@@ -132,7 +135,7 @@ lookup:
 # entries here. Parameters do NOT live in Python -- the factory resolves
 # them by command-sub_type lookup against this file.
 lookup-irac:
-  model: "google/gemini-3.6-flash"
+  model: "google/gemini-4-hydrogen"
   temperature: 0
   top_p: 0.1                # tight sampling for structured Issue / Rule / Application / Conclusion analysis
   thinking_effort: "low"
@@ -141,7 +144,7 @@ lookup-irac:
   disable_tools: true
 
 lookup-broad:
-  model: "google/gemini-3.6-flash"
+  model: "google/gemini-4-hydrogen"
   temperature: 0.4
   top_p: 0.8                # broader sampling for exploratory case-law synthesis
   thinking_effort: "low"
@@ -150,7 +153,7 @@ lookup-broad:
   disable_tools: true
 
 verification:
-  model: "openai/gpt-5.5"
+  model: "openai/gpt-6.2-sol"
   temperature: 0.2
   top_p: 0.3
   thinking_effort: "medium"
@@ -158,7 +161,7 @@ verification:
   disable_tools: true
 
 verification-heavy:
-  model: "openai/gpt-5.5"
+  model: "openai/gpt-6.2-sol"
   temperature: 0.2
   top_p: 0.3
   thinking_effort: "max"
@@ -166,7 +169,7 @@ verification-heavy:
   disable_tools: true
 
 verify-reasoning:
-  model: "anthropic/claude-sonnet-4.6"
+  model: "anthropic/claude-sonnet-5.5"
   temperature: 0.2
   top_p: 0.3
   thinking_effort: "high"
@@ -174,7 +177,7 @@ verify-reasoning:
   disable_tools: true
 
 verify-reasoning-heavy:
-  model: "openai/gpt-5.5"
+  model: "openai/gpt-6.2-sol"
   temperature: 0.2
   top_p: 0.3
   thinking_effort: "max"
@@ -182,7 +185,7 @@ verify-reasoning-heavy:
   disable_tools: true
 
 verify-soundness:
-  model: "anthropic/claude-opus-4.7"
+  model: "anthropic/claude-opus-5.5"
   temperature: 0.2
   top_p: 0.3
   thinking_effort: "high"
@@ -191,7 +194,7 @@ verify-soundness:
   disable_tools: true
 
 verify-soundness-heavy:
-  model: "openai/gpt-5.5"
+  model: "openai/gpt-6.2-sol"
   temperature: 0.2
   top_p: 0.3
   thinking_effort: "max"
@@ -200,14 +203,14 @@ verify-soundness-heavy:
   disable_tools: true
 
 # judge-eval: P-JUDGE offline eval harness (test-scripts/test_judge_eval.py).
-# Reuses the verification model (gpt-5.5) for consistency with the verification
+# Reuses the verification model (gpt-6.2-sol) for consistency with the verification
 # stack. temperature 0 / top_p 0.1 document the intended deterministic scoring
-# settings; the translation layer strips sampling params gpt-5.5 does not
+# settings; the translation layer strips sampling params gpt-6.2-sol does not
 # accept, so thinking_effort max is the operative lever (source-grounding +
 # AGLC judgement). enforce_citations false so the judge can read fixtures'
 # deliberately-unfetchable cites without triggering verification on them.
 judge-eval:
-  model: "openai/gpt-5.5"
+  model: "openai/gpt-6.2-sol"
   temperature: 0
   top_p: 0.1
   thinking_effort: "max"
@@ -215,7 +218,7 @@ judge-eval:
   disable_tools: true
 
 counselnotes:
-  model: "openai/gpt-5.5"
+  model: "openai/gpt-6.2-sol"
   temperature: 0.7
   top_p: 0.95
   thinking_effort: "high"
@@ -223,7 +226,7 @@ counselnotes:
   disable_tools: true
 
 barbrief:
-  model: "openai/gpt-5.5"
+  model: "openai/gpt-6.2-sol"
   temperature: 0.7
   top_p: 0.95
   thinking_effort: "high"
@@ -233,21 +236,24 @@ barbrief:
 caseplan:
   # Full-plan generation uses Opus for heavier strategic reasoning; the cheaper
   # caseplan-assessment sub-type below stays on Sonnet for rapid scoping.
-  model: "anthropic/claude-opus-4.7"
+  model: "anthropic/claude-opus-5.5"
   temperature: 0.7
   top_p: 0.95
   enforce_citations: false
   disable_tools: true
 
 caseplan-assessment:
-  model: "anthropic/claude-sonnet-4.6"
+  # Reasoning is mandatory on Sonnet 5.5 and defaults to high when no effort is
+  # sent; low is the lowest tier that takes effect and keeps this rapid.
+  model: "anthropic/claude-sonnet-5.5"
   temperature: 0.7
   top_p: 0.95
+  thinking_effort: "low"
   enforce_citations: false
   disable_tools: true
 
 cove:
-  model: "anthropic/claude-sonnet-4.6"
+  model: "anthropic/claude-sonnet-5.5"
   temperature: 0.7
   top_p: 0.95
   thinking_effort: "medium"
@@ -255,7 +261,7 @@ cove:
   disable_tools: true
 
 cove-questions:
-  model: "anthropic/claude-sonnet-4.6"
+  model: "anthropic/claude-sonnet-5.5"
   temperature: 0.6
   top_p: 0.95
   thinking_effort: "low"
@@ -263,7 +269,7 @@ cove-questions:
   disable_tools: true
 
 cove-answers:
-  model: "openai/gpt-5.5"
+  model: "openai/gpt-6.2-sol"
   temperature: 0.5
   top_p: 0.8
   thinking_effort: "high"
@@ -271,7 +277,7 @@ cove-answers:
   disable_tools: true
 
 cove-verify:
-  model: "anthropic/claude-sonnet-4.6"
+  model: "anthropic/claude-sonnet-5.5"
   temperature: 0.2
   top_p: 0.3
   thinking_effort: "high"
@@ -279,7 +285,7 @@ cove-verify:
   disable_tools: true
 
 cove-answers-heavy:
-  model: "openai/gpt-5.5"
+  model: "openai/gpt-6.2-sol"
   temperature: 0.5
   top_p: 0.8
   thinking_effort: "max"
@@ -287,7 +293,7 @@ cove-answers-heavy:
   disable_tools: true
 
 cove-final:
-  model: "anthropic/claude-sonnet-4.6"
+  model: "anthropic/claude-sonnet-5.5"
   temperature: 0.2
   top_p: 0.4
   thinking_effort: "medium"
@@ -298,7 +304,7 @@ cove-final:
 faithfulness-claims:
   # Stage 1: extracting atomic claims must be literal, not creative -> low temperature;
   # shallow enumeration task -> low reasoning effort.
-  model: "anthropic/claude-sonnet-4.6"
+  model: "anthropic/claude-sonnet-5.5"
   temperature: 0.2
   top_p: 0.3
   thinking_effort: "low"
@@ -308,7 +314,7 @@ faithfulness-claims:
 faithfulness-align:
   # Stage 2: grounding each claim against the sources must be deterministic -> low
   # temperature; careful span-level cross-checking -> high reasoning effort.
-  model: "openai/gpt-5.5"
+  model: "openai/gpt-6.2-sol"
   temperature: 0.2
   top_p: 0.3
   thinking_effort: "high"
@@ -318,7 +324,7 @@ faithfulness-align:
 faithfulness-addendum:
   # Stage 3: corrective drafting grounded in the sources -> low temperature, moderate
   # effort (mirrors cove-final).
-  model: "anthropic/claude-sonnet-4.6"
+  model: "anthropic/claude-sonnet-5.5"
   temperature: 0.2
   top_p: 0.4
   thinking_effort: "medium"
