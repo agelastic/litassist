@@ -1,12 +1,13 @@
 # LitAssist updates
 
-Last updated: 28/11/2026
+Last updated: 03/12/2026
 
 Single record of the November 2026 maintenance work: what was audited, what
 was changed, how it was checked, and what is still open. Later work in this
 series is added here rather than in new report files.
 
-Branch: `chore/model-update-2026-11`. Nothing has been pushed.
+Branch: `chore/model-update-2026-11`. Model work was done on 28/11/2026;
+the documentation pass on 03/12/2026 (see 9).
 
 ## 1. Starting point (28/11/2026)
 
@@ -391,19 +392,16 @@ Not done:
   from the live checks therefore shows a cost of 0.
 - `max` effort is sent as `xhigh` for the `gpt5.5` and Opus families although
   the catalogue now lists a native `max` tier for the configured models.
-- Two source comments still mention o3-pro and were left as they are: the
+- One source comment still mentions o3-pro and was left as it is: the
   rationale for the 70% draft preflight in
-  `litassist/commands/draft/core.py`, and the BYOK example in
-  `litassist/prompts/capabilities.yaml`.
-- Documentation is stale. Every model table and per-command model line under
-  `README.md`, `INSTALLATION.md`, `docs/user/` and `docs/development/` names
-  models that are no longer configured, and `README.md` and `CLAUDE.md`
-  still use o3-pro as their BYOK example. None of it was edited;
-  `model_configs.yaml` is the source of truth. The cleaner fix is to replace
-  those tables with a pointer to the YAML, which is a separate piece of work.
-  `CLAUDE.md` requires that documentation pass before a pull request is
-  opened.
-- `CHANGELOG.md` and `TODO.md` were not edited; this file is the record.
+  `litassist/commands/draft/core.py`.
+- Documentation describing the current configuration was updated on
+  03/12/2026 (see 9). Dated reports, design documents, `ROADMAP.md` and
+  `README_legacy.md` still name the old models by design. The model tables
+  in the user and developer documents still repeat `model_configs.yaml`, so
+  the next model change will need the same pass.
+- `CHANGELOG.md` has a short entry under `[Unreleased]` and `TODO.md` a
+  pointer to section 8; this file remains the full record.
 - Pull requests #97 and #98 (model reviews from July and September 2026)
   recommend replacement ids that have since been superseded and can be
   closed.
@@ -452,3 +450,76 @@ In priority order.
     court codes containing digits (`FedCFamC*`); `docs/legislation/FOIA.md`
     is a superseded compilation; `ROADMAP.md` and `TODO.md` carry items for
     features that were removed.
+
+## 9. Documentation pass (03/12/2026)
+
+Before the pass, `master` gained a commit that rewrote `README.md` as a
+historical record of the project and kept the previous README, verbatim, as
+`README_legacy.md`. It was merged into this branch with a merge commit (no
+rebase). The catalogue was checked again on 03/12/2026: all five configured
+ids were listed with no `expiration_date`, and no newer release had appeared
+in any of the four vendor lines since 25/11/2026.
+
+Updated to describe the current configuration:
+
+- `docs/user/LitAssist_User_Guide.md`, `docs/user/LitAssist_Reference_Manual.md`
+  and `docs/user/COUNSELNOTES_GUIDE.md`: per-command model lines, model
+  tables, `--heavy` wording (`xhigh` effort, configured `max`), BYOK sections
+  (no longer tied to o3-pro; no claim either way that a current model needs
+  BYOK), and the cost-logging caveat.
+- `docs/development/MODEL_CONFIGURATION.md`, `PARAMETER_FILTERING.md`,
+  `LLM_MODEL_STRATEGY.md` (model sections only), `VERIFICATION_SYSTEM_SUMMARY.md`,
+  `VERIFICATION_SYSTEM_COMPREHENSIVE.md`, `architecture.md`,
+  `COUNSELNOTES_IMPLEMENTATION.md`, `LOOKUP_USE_CASES.md`,
+  `LOOKUP_ENHANCEMENT_DESIGN.md` and `docs/testing/test_README.md`: model
+  names, config excerpts, the current `MODEL_PATTERNS`, effort mapping, and
+  which model runs which verification stage. Vendor benchmark,
+  hallucination-rate and cost-saving figures attached to the old models were
+  removed; none was added for the new ones.
+- `README.md`: the status sentence, a paragraph after the June 2026 routing
+  section, an `UPDATES.md` row in the repository table and the "Running the
+  code" sentence. The historical narrative and the June 2026 table are
+  unchanged.
+- `INSTALLATION.md`, `CLAUDE.md`, `litassist/README.md`,
+  `litassist/prompts/capabilities.yaml` (BYOK example), the `caseplan` help
+  text in `litassist/commands/caseplan/core.py`, two comments in
+  `test-scripts/`, a pointer in `TODO.md`, and an `[Unreleased]` entry in
+  `CHANGELOG.md`.
+
+Left as written: `README_legacy.md`, `ROADMAP.md`, dated reports (the root
+`LitAssist_*` and `architecture-review*` files,
+`docs/development/LLM_USE_REVIEW_AND_MODEL_RECOMMENDATIONS_2026-02.md`,
+`architecture-report.md`, `system_prompts_report.md`), design and plan
+documents (`adversarial_modelling.md`, `enhancement-citation-summaries.md`,
+`brainstorm-bulk-plausibility-plan.md`), `Prompting techiques.txt`,
+`article/`, the future-feature sketches in `LLM_MODEL_STRATEGY.md`, and
+completed-item history in `TODO.md` and `CHANGELOG.md`.
+
+Statements that were already wrong before this branch were corrected where
+they sat in edited passages, each checked against the source:
+
+- `verify`'s citation stage makes no LLM call.
+- The `draft` preflight limit is 70% of the model's window, and `digest`
+  chunks at 35% of the window; neither reads `max_chars`. `counselnotes`
+  chunks at its input budget (80% of the window).
+- Grok output is not auto-verified: `should_auto_verify` is reached only
+  through `verify_content_if_needed`, whose three callers (`extractfacts`,
+  `strategy`, `draft`) take the verification-chain branch first.
+- `brainstorm` has no `--heavy` option, and `strategy` has no separate
+  analysis model; its second call is the inline verification.
+- A thinking-effort token-budget table described in the developer documents
+  never existed in the code, and `extra_body` is always sent (with the usage
+  flag).
+
+Left, because they predate this branch and are not about models: the
+"10 orthodox, 10 unorthodox" count in `litassist/prompts/capabilities.yaml`
+(brainstorm produces 15 and 15), the inline `--cove` flag still described in
+the verification documents, and American spellings on lines that were not
+otherwise edited.
+
+The pass was checked by one independent reviewer against the source. Its
+findings were folded in except one: it read `COUNSELNOTES_GUIDE.md`'s
+"automatic citation verification" as wrong, but `LLMClient.complete` runs the
+citation check in lenient mode on every call unless told to skip it
+(`litassist/llm/client.py`, `litassist/llm/citation_handler.py`), so that line
+stays.

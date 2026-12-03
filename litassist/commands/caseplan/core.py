@@ -91,8 +91,8 @@ def caseplan(case_facts, context, budget, output, verify, noverify, yes):
     Generate customized litigation workflow plan based on case facts.
 
     If --budget is not specified, performs a rapid assessment using Claude Sonnet
-    4.6 and outputs a short summary, budget recommendation, and justification.
-    If --budget is specified, generates a full plan using Claude Opus 4.7.
+    5.5 and outputs a short summary, budget recommendation, and justification.
+    If --budget is specified, generates a full plan using Claude Opus 5.5.
 
     Args:
         case_facts: Path to case facts file (10-heading structure). Optional - if

@@ -55,7 +55,7 @@ if [ $# -eq 0 ]; then
     echo "  --openrouter   Test OpenRouter quality (all models)"
     echo "  --jade         Test Jade quality"
     echo "  --google       Test Google CSE quality"
-    echo "  --slow         Test slow/expensive models (o3-pro, etc)"
+    echo "  --slow         Test slow/expensive models (the draft model)"
     echo "  --verification Test verification system quality"
     echo ""
     echo -e "${BOLD}Running all quality tests by default...${NC}"

@@ -1,6 +1,6 @@
 # LitAssist User Guide
 
-Last updated: 17/06/2026
+Last updated: 03/12/2026
 
 ## Overview
 
@@ -23,7 +23,7 @@ routed through OpenRouter.
 ### Prerequisites
 
 - Python 3.10 or later
-- API keys: OpenRouter (sole gateway for all LLM calls) and Google Custom Search. Provider-level BYOK for `openai/o3-pro` etc. is configured at OpenRouter's integrations dashboard, not in this project's config.
+- API keys: OpenRouter (sole gateway for all LLM calls) and Google Custom Search. Provider-level BYOK, if used, is configured at OpenRouter's integrations dashboard, not in this project's config.
 
 ---
 
@@ -156,7 +156,7 @@ litassist caseplan case_facts.md
 litassist caseplan case_facts.md --budget standard
 ```
 
-**Model:** Claude Opus 4.7 (full plan); Claude Sonnet 4.6 (budget assessment)
+**Model:** Claude Opus 5.5 (full plan); Claude Sonnet 5.5 (budget assessment)
 
 ---
 
@@ -190,7 +190,7 @@ litassist lookup "negligence principles" --comprehensive \
 litassist lookup "duty of care" --extract citations
 ```
 
-**Model:** Gemini 3.5 Flash
+**Model:** Gemini 4 Hydrogen
 
 ---
 
@@ -223,7 +223,7 @@ litassist digest correspondence.pdf --mode summary \
   --context "Focus on payment obligations"
 ```
 
-**Model:** Claude Sonnet 4.6
+**Model:** Claude Sonnet 5.5
 
 ---
 
@@ -240,7 +240,7 @@ The `files` argument supports glob patterns.
 
 | Option | Type | Description |
 |--------|------|-------------|
-| `--heavy` | flag | Use GPT-5.5 with maximum reasoning effort for verification |
+| `--heavy` | flag | Use GPT-6.2 Sol with `max` thinking effort (sent as `xhigh`) for verification |
 | `--noverify` | flag | Skip verification (not recommended) |
 | `--output` | text | Custom output filename prefix |
 
@@ -265,7 +265,7 @@ litassist extractfacts case_bundle.pdf
 litassist extractfacts brief.pdf affidavit.pdf --heavy
 ```
 
-**Model:** Claude Sonnet 4.6 (extraction), GPT-5.5 (verification)
+**Model:** Claude Sonnet 5.5 (extraction), GPT-6.2 Sol (verification)
 
 ---
 
@@ -300,7 +300,7 @@ litassist updatefacts 'outputs/extractfacts_*.md' 'outputs/digest_issues_*.md'
 litassist updatefacts new_affidavit.pdf --facts case_facts.md
 ```
 
-**Model:** Gemini 3.5 Flash (cheap, fast merge)
+**Model:** Gemini 4 Hydrogen (low-cost merge)
 
 ---
 
@@ -337,8 +337,7 @@ litassist brainstorm --side defendant --area family \
   --research 'outputs/lookup_*.md' --facts case_facts.md
 ```
 
-**Models:** Claude Sonnet 4.6 (orthodox), Grok 4.20 (unorthodox), o3-pro (analysis)
-**BYOK required:** o3-pro (analysis stage)
+**Models:** Claude Sonnet 5.5 (orthodox), Grok 4.7 (unorthodox), GPT-6.2 Sol (analysis)
 
 ---
 
@@ -359,7 +358,7 @@ litassist strategy <case_facts> [OPTIONS]
 |--------|------|-------------|
 | `--outcome` | text | Required: desired outcome (single sentence) |
 | `--strategies` | path or glob | Optional brainstorm strategies file; a glob resolves to the most recent match |
-| `--heavy` | flag | Use GPT-5.5 for verification |
+| `--heavy` | flag | Use GPT-6.2 Sol with `max` thinking effort (sent as `xhigh`) for verification |
 | `--noverify` | flag | Skip verification |
 | `--output` | text | Custom output filename prefix |
 
@@ -372,8 +371,7 @@ litassist strategy case_facts.md \
   --strategies outputs/brainstorm_civil_plaintiff_*.md
 ```
 
-**Models:** Claude Opus 4.7 (strategy), o3-pro (analysis)
-**BYOK required:** o3-pro (analysis stage)
+**Models:** Claude Opus 5.5 (strategy), GPT-6.2 Sol (verification)
 
 ---
 
@@ -392,7 +390,7 @@ The `documents` argument supports glob patterns.
 
 | Option | Type | Description |
 |--------|------|-------------|
-| `--heavy` | flag | Use verification-heavy mode (max thinking effort) |
+| `--heavy` | flag | Use verification-heavy mode (`max` thinking effort, sent as `xhigh`) |
 | `--noverify` | flag | Skip verification |
 | `--output` | text | Custom output filename prefix |
 
@@ -405,8 +403,7 @@ litassist draft case_facts.md strategies.txt "statement of claim"
 litassist draft large_case_bundle.pdf "outline of submissions"
 ```
 
-**Model:** o3-pro
-**BYOK required:** Yes
+**Model:** Claude Opus 5.5
 
 ---
 
@@ -443,8 +440,7 @@ litassist counselnotes --extract checklist case_materials.pdf
 litassist counselnotes --extract all --verify judgment.pdf
 ```
 
-**Model:** o3-pro
-**BYOK required:** Yes
+**Model:** GPT-6.2 Sol
 
 ---
 
@@ -476,8 +472,7 @@ litassist barbrief case_facts.md --hearing-type trial \
   --documents '*.pdf'
 ```
 
-**Model:** o3-pro
-**BYOK required:** Yes
+**Model:** GPT-6.2 Sol
 
 ---
 
@@ -498,7 +493,7 @@ litassist verify <file> [OPTIONS]
 | `--cove` | flag | Add Chain of Verification as final check |
 | `--reference` | glob | Reference files for context (required to detect fabricated facts - see below) |
 | `--cove-reference` | glob | Reference files for CoVe answer stage (requires `--cove`) |
-| `--heavy` | flag | Use GPT-5.5 for reasoning and soundness |
+| `--heavy` | flag | Use GPT-6.2 Sol with `max` thinking effort (sent as `xhigh`) for reasoning and soundness |
 | `--output` | text | Custom output filename prefix |
 
 With no flags, all three verifications run. Individual flags select specific
@@ -526,8 +521,8 @@ litassist verify outputs/draft_*.md --citations --cove
 litassist verify outputs/draft_*.md --heavy --reference 'exhibits/*.pdf'
 ```
 
-**Models:** GPT-5.5 (citation verification), Claude Opus 4.7 (soundness),
-Claude Sonnet 4.6 (reasoning), GPT-5.5 (heavy mode)
+**Models:** Claude Opus 5.5 (soundness), Claude Sonnet 5.5 (reasoning),
+GPT-6.2 Sol (heavy mode). The citation check makes no LLM call.
 
 ---
 
@@ -544,7 +539,7 @@ litassist verify-cove <file> [OPTIONS]
 | Option | Type | Description |
 |--------|------|-------------|
 | `--reference` | glob | Reference files for the answer stage |
-| `--heavy` | flag | Use GPT-5.5 for the answers stage |
+| `--heavy` | flag | Use GPT-6.2 Sol with `max` thinking effort (sent as `xhigh`) for the answers stage |
 | `--output` | text | Custom output filename prefix |
 
 ```bash
@@ -556,7 +551,7 @@ litassist verify-cove outputs/draft_*.md \
   --reference 'exhibits/*.pdf' --heavy
 ```
 
-**Models:** Claude Sonnet 4.6 (questions, verify, final), GPT-5.5
+**Models:** Claude Sonnet 5.5 (questions, verify, final), GPT-6.2 Sol
 (answers)
 
 ---
@@ -648,57 +643,56 @@ litassist verify draft.txt --heavy --cove --cove-reference 'exhibits/*.pdf'
 
 Current model assignments are defined in `litassist/llm/model_configs.yaml`. Registered commands are defined in `litassist/commands/__init__.py`.
 
-| Role | Purpose | Model | Commands |
+| Role | Purpose | Model | Config keys |
 |------|---------|-------|----------|
-| Legal Reasoning | Extraction, digest, case planning, light verification, CoVe scaffolding | Claude Sonnet 4.6 | 12 |
-| Advanced Drafting | Documents, briefs, deep analysis | o3-pro | 5 |
-| Critical Verification | Highest-stakes soundness checks | GPT-5.5 | 4 |
-| Standard Verification | Self-critique, CoVe answers | GPT-5.5 | 2 |
-| Strategy and Soundness | Strategic options and logical soundness analysis | Claude Opus 4.7 | 2 |
-| Lookup Synthesis | Case-law research synthesis | Gemini 3.5 Flash | 1 |
-| Creative Ideation | Unorthodox brainstorming | Grok 4.20 | 1 |
+| Legal Reasoning | Extraction, digest, case planning, light verification, CoVe scaffolding | Claude Sonnet 5.5 | 12 |
+| Advanced Drafting | Documents, briefs, deep analysis | Claude Opus 5.5 (draft); GPT-6.2 Sol (barbrief, counselnotes, brainstorm analysis) | 4 |
+| Critical Verification | Highest-stakes (`--heavy`) checks | GPT-6.2 Sol | 4 |
+| Standard Verification | Self-critique, CoVe answers, faithfulness grounding, judge-eval | GPT-6.2 Sol | 4 |
+| Strategy and Soundness | Strategic options, full case plans and logical soundness analysis | Claude Opus 5.5 | 3 |
+| Lookup Synthesis and Fact Merge | Case-law research synthesis; case_facts merging (updatefacts) | Gemini 4 Hydrogen | 4 |
+| Creative Ideation | Unorthodox brainstorming | Grok 4.7 | 1 |
 
 ### Command-to-Model Assignments
 
-| Command | Model | BYOK Required |
-|---------|-------|---------------|
-| caseplan | Claude Opus 4.7 (full plan) / Sonnet 4.6 (assessment) | No |
-| lookup | Gemini 3.5 Flash | No |
-| digest | Claude Sonnet 4.6 | No |
-| extractfacts | Claude Sonnet 4.6 | No |
-| updatefacts | Gemini 3.5 Flash | No |
-| brainstorm (orthodox) | Claude Sonnet 4.6 | No |
-| brainstorm (unorthodox) | Grok 4.20 | No |
-| brainstorm (analysis) | o3-pro | Yes |
-| strategy | Claude Opus 4.7 | No |
-| strategy (analysis) | o3-pro | Yes |
-| draft | o3-pro | Yes |
-| counselnotes | o3-pro | Yes |
-| barbrief | o3-pro | Yes |
-| verification (standard) | GPT-5.5 | No |
-| verification (heavy) | GPT-5.5 | No |
-| verify-soundness | Claude Opus 4.7 | No |
-| verify-soundness (heavy) | GPT-5.5 | No |
-| verify-reasoning | Claude Sonnet 4.6 | No |
-| CoVe questions/verify/final | Claude Sonnet 4.6 | No |
-| CoVe answers | GPT-5.5 | No |
-| CoVe answers (heavy) | GPT-5.5 | No |
+| Command | Model |
+|---------|-------|
+| caseplan | Claude Opus 5.5 (full plan) / Sonnet 5.5 (assessment) |
+| lookup | Gemini 4 Hydrogen |
+| digest | Claude Sonnet 5.5 |
+| extractfacts | Claude Sonnet 5.5 |
+| updatefacts | Gemini 4 Hydrogen |
+| brainstorm (orthodox) | Claude Sonnet 5.5 |
+| brainstorm (unorthodox) | Grok 4.7 |
+| brainstorm (analysis) | GPT-6.2 Sol |
+| strategy | Claude Opus 5.5 |
+| draft | Claude Opus 5.5 |
+| counselnotes | GPT-6.2 Sol |
+| barbrief | GPT-6.2 Sol |
+| verification (standard) | GPT-6.2 Sol |
+| verification (heavy) | GPT-6.2 Sol |
+| verify-soundness | Claude Opus 5.5 |
+| verify-soundness (heavy) | GPT-6.2 Sol |
+| verify-reasoning | Claude Sonnet 5.5 |
+| CoVe questions/verify/final | Claude Sonnet 5.5 |
+| CoVe answers | GPT-6.2 Sol |
+| CoVe answers (heavy) | GPT-6.2 Sol |
 
 All calls route through OpenRouter. Model assignments are defined in
 `litassist/llm/model_configs.yaml`.
 
 ### BYOK Setup
 
-Commands using `openai/o3-pro` route through OpenRouter and require a provider
-key (BYOK) configured at OpenRouter, NOT in this project's config. LitAssist
-sends every LLM request to OpenRouter using `openrouter.api_key`; there is no
-separate OpenAI key in `config.yaml`.
+Provider keys (BYOK) are configured at OpenRouter, NOT in this project's
+config. LitAssist sends every LLM request to OpenRouter using
+`openrouter.api_key`; there is no separate provider key in `config.yaml`.
 
-To enable o3-pro:
+To use your own provider keys:
 
 1. Put your OpenRouter API key in `openrouter.api_key`.
 2. Open `https://openrouter.ai/settings/integrations`.
-3. Add an OpenAI provider key in the OpenRouter integrations dashboard.
+3. Add the provider key (OpenAI, Anthropic, Google or xAI) in the OpenRouter
+   integrations dashboard.
 
 ---
 
@@ -738,6 +732,10 @@ Files follow the pattern `{command}_{descriptor}_{YYYYMMDD}_{HHMMSS}.md`:
 Every LLM request and response is logged with timestamp, model, token counts,
 and costs. Format is controlled by `--log-format` (CLI) or `log_format`
 (config.yaml). Log files are named `{tag}_{YYYYMMDD}-{HHMMSS}.{json|md}`.
+
+The logged cost is the `usage.cost` figure OpenRouter returns. For calls made
+with your own provider keys (BYOK) OpenRouter returns 0, so the logged cost
+reads 0; the provider's charge appears only on OpenRouter's generation record.
 
 ---
 
@@ -794,14 +792,10 @@ Run `litassist test` to verify each service.
 
 ### BYOK Not Configured
 
-```
-BYOK required for o3-pro
-```
-
-Commands using o3-pro (draft, counselnotes, barbrief, brainstorm-analysis,
-strategy-analysis) require an OpenAI provider key in OpenRouter integrations.
-Open `https://openrouter.ai/settings/integrations`, add the OpenAI key there,
-and confirm `openrouter.api_key` is valid locally.
+Provider keys (BYOK) are set in OpenRouter integrations, not in `config.yaml`
+(see [BYOK Setup](#byok-setup)). Open
+`https://openrouter.ai/settings/integrations` to check them, and confirm
+`openrouter.api_key` is valid locally.
 
 ### Supported Input File Formats
 
@@ -817,13 +811,14 @@ Commands that accept file paths (`extractfacts`, `counselnotes`, `digest`,
 ### Large File Processing
 
 Files exceeding the routed model's input budget (about 80% of that model's
-context window, read from `model_capabilities.yaml`) are automatically chunked by
+context window for extractfacts and counselnotes, 35% for digest, read from
+`model_capabilities.yaml`) are automatically chunked by
 digest / extractfacts / counselnotes; each command then merges the per-chunk
 results with a consolidation step rather than concatenating them. Because the
 budget scales with the model's window, most multi-document inputs now process in
 a single pass. The draft command sends every input in one full-context call; if
-the combined payload exceeds the configured draft model's window, draft fails
-with a clear error pointing at `litassist digest --mode summary`.
+the combined payload reaches about 70% of the configured draft model's window,
+draft fails with a clear error pointing at `litassist digest --mode summary`.
 
 If processing is slow, the heartbeat indicator ("...still working...") confirms
 the command is active. Adjust `heartbeat_interval` in config.yaml.

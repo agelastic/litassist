@@ -1,12 +1,12 @@
 # Counsel's Notes Command -- Technical Implementation
 
-Last updated: 19/02/2026
+Last updated: 03/12/2026
 
 ## Overview
 
 The `counselnotes` command generates strategic analysis and structured extractions from legal documents using an advocate's perspective. It complements the neutral analysis provided by the `digest` command.
 
-Model: `openai/o3-pro` via OpenRouter with `thinking_effort: high`. Configuration in `litassist/llm/model_configs.yaml` under the `counselnotes` key.
+Model: `openai/gpt-6.2-sol` via OpenRouter with `thinking_effort: high`; the configured temperature and top_p are not sent. Configuration in `litassist/llm/model_configs.yaml` under the `counselnotes` key.
 
 ## Command Signature
 
@@ -41,7 +41,7 @@ litassist/commands/counselnotes/
 
 1. `read_and_consolidate_documents(files)` reads each file via `read_document()` and wraps each with `=== DOCUMENT: {filename} ===` markers. Returns combined content and file metadata.
 
-2. `prepare_chunks(content)` checks content length against `config.max_chars`. If exceeded, chunks text via `chunk_text()` and sets mode to "chunked". Otherwise uses a single chunk with mode "unified".
+2. `prepare_chunks(content)` checks content length against `LLMClientFactory.get_input_budget_for_command("counselnotes")` (the counselnotes model's context window x 3.5 chars per token x 0.80). If exceeded, chunks text via `chunk_text()` and sets mode to "chunked". Otherwise uses a single chunk with mode "unified".
 
 ### Routing
 

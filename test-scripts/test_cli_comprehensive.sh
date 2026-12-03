@@ -629,7 +629,7 @@ test_caseplan_command() {
     print_section "Testing CASEPLAN Command"
 
     # Full-plan mode: --budget + --context + --output + the unsupported-verify
-    # warning (warn-and-proceed). Routes to Opus 4.7.
+    # warning (warn-and-proceed). Routes to the caseplan model (Opus).
     run_test "Caseplan - Full plan, all switches (budget, context, verify, output)" \
         "litassist caseplan test_inputs/mock_10heading_case_facts.txt --budget comprehensive --context 'Commercial dispute with international elements' --verify --output test_output --yes" \
         "Litigation plan generated successfully|Plan saved to" \

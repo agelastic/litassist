@@ -25,6 +25,8 @@ the C1/C2 items below. Full re-sequence rationale in ROADMAP Phase 2 + Next Step
 
 **Sources of truth:** command registration lives in `litassist/commands/__init__.py`; current model assignments live in `litassist/llm/model_configs.yaml`; strategic feature planning lives in `ROADMAP.md`.
 
+**Model update (28/11/2026):** the November 2026 model update, its checks and the open items it found (including the Google Custom Search shutdown on 01/01/2027) are recorded in [UPDATES.md](UPDATES.md), section 8.
+
 ---
 
 ## Pending Tasks [IN PROGRESS]

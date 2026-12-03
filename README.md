@@ -2,7 +2,7 @@
 
 Last updated: 03/12/2026
 
-**Status: historical.** LitAssist was developed between 12/05/2025 and 24/07/2026 (1,049 commits on `master`; tags `v1.0.0`, `v2.0.0`, `v3.0.0`). The repository is kept as a record of that work and is not maintained. The configured model identifiers date from June 2026. Search and most citation checking depend on Google's Custom Search JSON API, which the repo's own [migration plan](docs/development/GOOGLE_CSE_MIGRATION_PLAN.md) records as closing to existing integrations on 01/01/2027. That migration was not implemented.
+**Status: historical.** LitAssist was developed between 12/05/2025 and 24/07/2026 (1,049 commits on `master`; tags `v1.0.0`, `v2.0.0`, `v3.0.0`). The repository is kept as a record of that work and is not maintained. The model routing was updated on 28/11/2026, ahead of OpenRouter's removal of `openai/o3-pro` on 11/12/2026; [UPDATES.md](UPDATES.md) records that update. Apart from it, this README describes the project as it stood in July 2026. Search and most citation checking depend on Google's Custom Search JSON API, which the repo's own [migration plan](docs/development/GOOGLE_CSE_MIGRATION_PLAN.md) records as closing to existing integrations on 01/01/2027. That migration was not implemented.
 
 The previous, usage-oriented README (installation, configuration and per-command reference, last updated 10/06/2026) is kept as [README_legacy.md](README_legacy.md).
 
@@ -82,6 +82,8 @@ Each command and sub-stage has its own model and decoding preset in `litassist/l
 - Within Chain-of-Verification and the faithfulness check, the stages alternate between two vendors. Across commands the separation is partial: GPT-5.5 verifies o3-pro drafts, and the soundness and reasoning stages run on Claude models that also generate strategy and extraction output.
 - The line-up was changed on at least 16 occasions in fourteen months. The recorded reasons are largely vendor claims and public benchmarks. A few changes rest on the project's own tests (the refusal test above, and an HTTP 413 request-size limit of about 100 KiB on OpenRouter's Google routes, commit `502fa69`).
 - Model audits written between April and September 2026, the last two on unmerged branches, grew more sceptical of public legal-AI leaderboards, noting that the underlying benchmarks are mostly US law. The A/B swap protocol they proposed was not run.
+
+The June 2026 assignments above were replaced on 28/11/2026 by the newest model in each vendor line at a chosen tier (Claude Sonnet 5.5, Claude Opus 5.5, GPT-6.2 Sol, Gemini 4 Hydrogen, Grok 4.7), chosen from catalogue metadata without a quality evaluation. `model_configs.yaml` holds the current routing; [UPDATES.md](UPDATES.md) holds the reasons and the checks run.
 
 ### 5. Prompt and pipeline design positions
 
@@ -168,6 +170,7 @@ Closest published analogues, added here by inference and not cited in the reposi
 | `docs/development/CHAIN_OF_VERIFICATION_ARCHITECTURE.md` | CoVe design |
 | `docs/development/adversarial_modelling.md` | Opponent-modelling design (not built) |
 | `ROADMAP.md`, `TODO.md`, `CHANGELOG.md` | Plans, decisions and release history |
+| `UPDATES.md` | November 2026 model update: what changed, how it was checked, open items |
 | `README_legacy.md` | Previous README: installation, configuration and per-command reference |
 | `article/`, `demo/` | 2025 article drafts (predominantly AI-generated) and a recorded end-to-end demo |
 | branch `crosscheck-eval-evidence` | Seeded-defect gate and reference-probe evidence |
@@ -181,7 +184,7 @@ Some documents are period pieces and should be read with care:
 
 ## Running the code
 
-The code is not maintained. Running it needs an OpenRouter key and Google Custom Search credentials, and every command makes paid API calls. Model identifiers may need updating first; `litassist refresh` reports configured models that are missing from the OpenRouter catalogue.
+The code is not maintained. Running it needs an OpenRouter key and Google Custom Search credentials, and every command makes paid API calls. The configured model identifiers were all listed in the OpenRouter catalogue on 03/12/2026; `litassist refresh` reports any configured model that has since gone missing.
 
 ```bash
 pipx install -e .

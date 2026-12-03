@@ -1,6 +1,6 @@
 # LitAssist Reference Manual
 
-Last updated: 14/07/2026
+Last updated: 03/12/2026
 
 ---
 
@@ -135,8 +135,7 @@ caseplan --> extractfacts --> updatefacts --> lookup --> brainstorm --> strategy
 - Python 3.10 or later
 - API keys for:
   - **OpenRouter** (required): Sole gateway for all LLM calls. Provider-level
-    BYOK (e.g. for `openai/o3-pro`) is configured at OpenRouter, not in this
-    project's config.
+    BYOK, if used, is configured at OpenRouter, not in this project's config.
   - **Google Custom Search** (required): Citation verification and legal research
   - **Jina Reader** (optional): Fallback transport for JavaScript-rendered pages and Cloudflare-blocked content (not used for austlii.edu.au, which blocks Jina's IPs; AustLII content is fetched directly). The primary fetch transport is `curl_cffi` (no key required); a Jina API key enables the fallback path with higher rate limits.
 
@@ -221,8 +220,8 @@ web_scraping:
 
 - All keys under `openrouter` and `google_cse` are required (except the two
   optional CSE IDs). There is no `openai:` block: OpenRouter is the sole LLM
-  gateway, and provider-level BYOK (e.g. for `openai/o3-pro`) is configured at
-  OpenRouter's integrations dashboard, not in this project's config.
+  gateway, and provider-level BYOK, if used, is configured at OpenRouter's
+  integrations dashboard, not in this project's config.
 - The `jina_reader` section is entirely optional
 - The `general`, `citation_validation`, and `web_scraping` sections use sensible
   defaults if omitted
@@ -246,32 +245,17 @@ queries.
 For step-by-step setup instructions, see
 [Google CSE setup.md](Google%20CSE%20setup.md).
 
-### 2.5 BYOK (Bring Your Own Key) for o3-pro
+### 2.5 BYOK (Bring Your Own Key)
 
-Several commands use the `openai/o3-pro` model routed through OpenRouter,
-which requires Bring Your Own Key (BYOK) configured at OpenRouter. This
-project has no separate OpenAI key in `config.yaml` -- LitAssist sends every
-LLM request using only `openrouter.api_key`.
+Provider keys for Bring Your Own Key (BYOK), if you use them, are configured
+at OpenRouter. This project has no separate provider key in `config.yaml` --
+LitAssist sends every LLM request using only `openrouter.api_key`.
 
-To enable o3-pro:
+To add a provider key:
 
 1. Put your OpenRouter API key in `openrouter.api_key`.
 2. Open `https://openrouter.ai/settings/integrations`.
-3. Add an OpenAI provider key in the OpenRouter integrations dashboard.
-
-**Commands requiring BYOK:**
-
-| Command | Stage |
-|---------|-------|
-| `brainstorm` | Analysis (ranking and "most likely to succeed") |
-| `strategy` | Analysis stage |
-| `draft` | Document generation |
-| `counselnotes` | Full analysis |
-| `barbrief` | Brief generation |
-
-If the OpenAI provider key is missing from OpenRouter integrations, o3-pro
-commands will fail with an authentication or model-access error. Commands that
-use only non-BYOK models work without BYOK.
+3. Add the provider key in the OpenRouter integrations dashboard.
 
 ### 2.6 Verifying Connectivity
 
@@ -284,7 +268,7 @@ This tests connectivity to all configured services:
 - **OpenRouter**: API key validation and model routing
 - **Google CSE**: Search API access
 - **Web scraping**: HTTP fetching and PDF retrieval (Jina Reader is a fallback transport and is not probed here — its health surfaces on the first `lookup` that hits a Cloudflare challenge)
-- **BYOK reminder**: lists each configured model that requires a user-supplied provider key at OpenRouter (currently `openai/o3-pro`) and points at https://openrouter.ai/settings/integrations. OpenRouter does not expose BYOK status programmatically, so the reminder cannot verify the provider key is actually configured — that surfaces on the first command call.
+- **BYOK reminder**: lists each configured model that appears in LitAssist's BYOK-required list (`BYOK_REQUIRED_MODELS` in `litassist/cli.py`) and points at https://openrouter.ai/settings/integrations. No currently configured model is in that list, so the reminder does not print. OpenRouter does not expose BYOK status programmatically, so the reminder cannot verify the provider key is actually configured -- that surfaces on the first command call.
 
 Placeholder credentials are detected and skipped automatically. The test command
 reports which services are operational and which need attention.
@@ -396,7 +380,9 @@ Every LLM request and response is logged with full detail:
 - Full messages sent to the LLM
 - Complete response received
 - Token counts (prompt, completion, total)
-- Cost information (from OpenRouter)
+- Cost information (from OpenRouter; for calls run on your own provider keys
+  (BYOK) OpenRouter reports a cost of 0, so the logged cost reads 0 and the
+  provider cost appears only on OpenRouter's generation record)
 - Error details and retry attempts (if any)
 
 Logs are never truncated. This provides a complete audit trail for compliance and
@@ -516,7 +502,7 @@ skips that prompt. Subsequent runs just re-execute the generated Python runner.
   technical choices (e.g., why `--comprehensive` was selected, why `--mode irac`
   was chosen over `--mode broad`).
 
-**Model:** Claude Opus 4.7 (full plan); Claude Sonnet 4.6 (budget assessment)
+**Model:** Claude Opus 5.5 (full plan); Claude Sonnet 5.5 (budget assessment)
 
 **Matter type awareness:** caseplan reads the `Matter type:` line in `case_facts` and adapts the plan's posture - the forum, document types, and remedies it recommends. If the line is absent or unrecognised it assumes `civil` and prints a warning. See Section 3.4.
 
@@ -678,7 +664,7 @@ The `--extract` option produces structured output instead of a narrative analysi
   supporting authority
 - `checklist`: An actionable checklist of legal requirements or elements to prove
 
-**Model:** Claude Sonnet 4.6
+**Model:** Gemini 4 Hydrogen
 
 **Smith v Jones example:**
 
@@ -792,11 +778,11 @@ litassist digest <files>... [OPTIONS]
 
 **Large document handling:**
 
-Documents exceeding the chunk size limit (default: 200,000 characters, configurable
-via `max_chars` in config.yaml) are automatically split into chunks. Each chunk is
+Documents exceeding the chunk size limit (35% of the digest model's context window,
+at 3.5 characters per token) are automatically split into chunks. Each chunk is
 processed independently, and results are consolidated into a single output.
 
-**Model:** Claude Sonnet 4.6
+**Model:** Claude Sonnet 5.5
 
 **Smith v Jones example:**
 
@@ -856,7 +842,7 @@ litassist extractfacts <files>... [OPTIONS]
 
 | Option | Type | Description |
 |--------|------|-------------|
-| `--heavy` | flag | Use GPT-5.5 with maximum reasoning effort for verification |
+| `--heavy` | flag | Use GPT-6.2 Sol at `xhigh` reasoning effort (configured `max`) for verification |
 | `--noverify` | flag | Skip verification (not recommended for legal work) |
 | `--output` | text | Custom output filename prefix |
 
@@ -886,12 +872,12 @@ Section 3.4.
 Verification is auto-enabled by default. After extraction, a self-critique pass
 reviews the output for accuracy, completeness, and citation quality.
 
-- Standard verification uses GPT-5.5
-- Heavy verification (`--heavy`) uses GPT-5.5 with maximum reasoning effort
+- Standard verification uses GPT-6.2 Sol
+- Heavy verification (`--heavy`) uses GPT-6.2 Sol at `xhigh` reasoning effort (configured `max`)
 - Skip verification with `--noverify` (acceptable for iteration, not for final
   outputs)
 
-**Models:** Claude Sonnet 4.6 (extraction), GPT-5.5 (verification)
+**Models:** Claude Sonnet 5.5 (extraction), GPT-6.2 Sol (verification)
 
 **Smith v Jones example:**
 
@@ -997,7 +983,7 @@ litassist updatefacts <files>... [OPTIONS]
   still saves (the same as `extractfacts`); the downstream commands run the same
   10-heading validation and will reject a wrong-shaped file with a clear message.
 
-**Models:** Gemini 3.5 Flash (cheap, fast merge)
+**Model:** Gemini 4 Hydrogen
 
 **Smith v Jones example:**
 
@@ -1045,16 +1031,16 @@ litassist brainstorm [OPTIONS]
 
 **Three-stage generation:**
 
-1. **Orthodox strategies** (Claude Sonnet 4.6): 15 conventional legal approaches
+1. **Orthodox strategies** (Claude Sonnet 5.5): 15 conventional legal approaches
    grounded in established case law and statutory provisions. When `--research`
    files are provided, these strategies are informed by actual authorities found
    via lookup.
 
-2. **Unorthodox strategies** (Grok 4.20): 15 creative, lateral-thinking approaches
+2. **Unorthodox strategies** (Grok 4.7): 15 creative, lateral-thinking approaches
    that a conventional analysis might overlook. Uses higher temperature and
    repetition penalty to encourage novel ideas.
 
-3. **Analysis** (o3-pro, BYOK required): Analytical ranking of all 30 strategies,
+3. **Analysis** (GPT-6.2 Sol): Analytical ranking of all 30 strategies,
    followed by selection of the 5 most likely to succeed with detailed
    justification.
 
@@ -1069,8 +1055,7 @@ Each citation is annotated with its verification status.
 Brainstorm saves separate reasoning files for the orthodox, unorthodox, and
 analysis stages. These show the logic behind strategy selection and ranking.
 
-**Models:** Claude Sonnet 4.6 (orthodox), Grok 4.20 (unorthodox), o3-pro (analysis)
-**BYOK required:** Yes (analysis stage)
+**Models:** Claude Sonnet 5.5 (orthodox), Grok 4.7 (unorthodox), GPT-6.2 Sol (analysis)
 
 **Matter type awareness:** brainstorm reads the `Matter type:` line in `case_facts` and frames strategies for the relevant posture (e.g. a disciplinary or FOI matter is framed for the relevant commissioner/agency rather than court litigation). An absent or unrecognised line defaults to `civil` with a warning. For regulatory/FOI matters pass `--side complainant`. See Section 3.4.
 
@@ -1145,7 +1130,7 @@ litassist strategy <case_facts> [OPTIONS]
 |--------|------|-------------|
 | `--outcome` | text | Required: desired legal outcome (single sentence) |
 | `--strategies` | path or glob (repeatable) | Optional brainstorm strategies file(s). Pass once per set (e.g. `--strategies 'outputs/brainstorm_creative_*.md' --strategies 'outputs/brainstorm_research_*.md'`); each flag resolves to the most recent match of its own pattern, and all sets are merged |
-| `--heavy` | flag | Use GPT-5.5 for verification |
+| `--heavy` | flag | Use GPT-6.2 Sol at `xhigh` reasoning effort (configured `max`) for verification |
 | `--noverify` | flag | Skip verification |
 | `--output` | text | Custom output filename prefix |
 
@@ -1182,8 +1167,7 @@ summary and both bodies are passed to the model under `=== filename ===` separat
 Each flag resolves to the most recent match of its own pattern, so older files from
 previous runs are ignored.
 
-**Models:** Claude Opus 4.7 (strategy), o3-pro (analysis)
-**BYOK required:** Yes (analysis stage)
+**Models:** Claude Opus 5.5 (strategy), GPT-6.2 Sol (verification)
 
 **Smith v Jones example:**
 
@@ -1287,8 +1271,7 @@ Draft includes automatic hallucination detection. Citations in the generated
 document are verified against Jade.io via Google CSE. Unverified citations are
 flagged with explicit placeholders.
 
-**Model:** o3-pro
-**BYOK required:** Yes
+**Model:** Claude Opus 5.5
 
 **Smith v Jones example:**
 
@@ -1373,8 +1356,7 @@ When multiple files are provided, counselnotes synthesises findings across all
 documents rather than analysing each in isolation. This is useful for building a
 complete picture from multiple affidavits, reports, and correspondence.
 
-**Model:** o3-pro
-**BYOK required:** Yes
+**Model:** GPT-6.2 Sol
 
 **Smith v Jones example:**
 
@@ -1443,8 +1425,7 @@ litassist barbrief [case_facts] [OPTIONS]
 - `interlocutory` -- Brief for interlocutory applications
 - `appeal` -- Appeal brief with grounds and error analysis
 
-**Model:** o3-pro (extended output capacity: 32K tokens)
-**BYOK required:** Yes
+**Model:** GPT-6.2 Sol
 
 **Matter type awareness:** barbrief reads the `Matter type:` line in the case facts and frames the brief for the appropriate forum and process (e.g. a regulatory complaint is addressed to the relevant commissioner rather than a court). An absent or unrecognised line defaults to `civil` with a warning. See Section 3.4.
 
@@ -1503,7 +1484,7 @@ litassist verify <file> [OPTIONS]
 | `--faithfulness` | flag | Check the document's claims are grounded in the `--reference` sources (requires `--reference`) |
 | `--reference` | glob | Source documents (the ground truth) used as context across stages and, with `--faithfulness`, the documents the claims are checked against |
 | `--cove-reference` | glob | Reference files for CoVe answer stage (requires `--cove`) |
-| `--heavy` | flag | Use GPT-5.5 for reasoning and soundness |
+| `--heavy` | flag | Use GPT-6.2 Sol for reasoning and soundness |
 | `--output` | text | Custom output filename prefix |
 
 **Default behaviour:**
@@ -1527,22 +1508,22 @@ the source, and the soundness stage can emit a corrected document.
 
 **Three verification types:**
 
-1. **Citation verification** (GPT-5.5): Validates all citations against Jade.io
+1. **Citation verification** (no LLM call): Validates all citations against Jade.io
    via Google CSE. Reports each citation as verified, unverified, legislation
    (assumed valid), or international (recognised but not verifiable in Australian
    databases).
 
-2. **Legal soundness** (Claude Opus 4.7): Reviews the document for legal accuracy,
+2. **Legal soundness** (Claude Opus 5.5): Reviews the document for legal accuracy,
    correct application of Australian law, appropriate jurisdiction references, and
    logical consistency.
 
-3. **Reasoning trace** (Claude Sonnet 4.6): Analyses the document's reasoning
+3. **Reasoning trace** (Claude Sonnet 5.5): Analyses the document's reasoning
    structure, checking for logical gaps, unsupported conclusions, and assumptions
    that need explicit support.
 
 **Heavy mode:**
 
-The `--heavy` flag substitutes GPT-5.5 (with maximum reasoning effort) for the
+The `--heavy` flag substitutes GPT-6.2 Sol (at `xhigh` reasoning effort, configured `max`) for the
 reasoning and soundness stages. This provides the highest quality verification at
 higher cost.
 
@@ -1566,8 +1547,8 @@ during verification. This is useful when the document being verified references
 exhibits, affidavits, or other materials that the verifier needs to see, and it is
 the documents `--faithfulness` checks the claims against.
 
-**Models:** GPT-5.5 (citations), Claude Opus 4.7 (soundness), Claude Sonnet 4.6
-(reasoning), GPT-5.5 (heavy mode), Claude Sonnet 4.6 + GPT-5.5 (faithfulness:
+**Models:** Claude Opus 5.5 (soundness), Claude Sonnet 5.5 (reasoning),
+GPT-6.2 Sol (heavy mode), Claude Sonnet 5.5 + GPT-6.2 Sol (faithfulness:
 claim extraction + grounding classification)
 
 **Smith v Jones example:**
@@ -1654,28 +1635,28 @@ litassist verify-cove <file> [OPTIONS]
 | Option | Type | Description |
 |--------|------|-------------|
 | `--reference` | glob | Reference files for the answer stage |
-| `--heavy` | flag | Use GPT-5.5 for the answers stage |
+| `--heavy` | flag | Use GPT-6.2 Sol at `xhigh` reasoning effort (configured `max`) for the answers stage |
 | `--output` | text | Custom output filename prefix |
 
 **The four CoVe stages:**
 
-1. **Generate verification questions** (Claude Sonnet 4.6): The model reads the
+1. **Generate verification questions** (Claude Sonnet 5.5): The model reads the
    document and generates specific factual and legal questions that, if answered
    correctly, would confirm the document's accuracy.
 
-2. **Answer questions** (GPT-5.5): A different model answers each
+2. **Answer questions** (GPT-6.2 Sol): A different model answers each
    question independently, without seeing the original document. If `--reference`
    files are provided, they are used as the sole factual source for answers.
 
-3. **Detect inconsistencies** (Claude Sonnet 4.6): The original document is
+3. **Detect inconsistencies** (Claude Sonnet 5.5): The original document is
    compared against the independent answers. Any discrepancies are flagged with
    specific details.
 
-4. **Regenerate** (Claude Sonnet 4.6): If inconsistencies are found, a corrected
+4. **Regenerate** (Claude Sonnet 5.5): If inconsistencies are found, a corrected
    version of the document is produced. If no issues are detected, the original
    is confirmed as accurate.
 
-**Models:** Claude Sonnet 4.6 (questions, verify, final), GPT-5.5
+**Models:** Claude Sonnet 5.5 (questions, verify, final), GPT-6.2 Sol
 (answers)
 
 **Smith v Jones example:**
@@ -1694,8 +1675,8 @@ litassist verify-cove outputs/draft_outline_submissions_20260223_143855.md \
 - Use verify-cove for critical documents that will be filed with the court.
 - Provide reference documents via `--reference` whenever possible; this gives the
   answer stage a factual grounding independent of the LLM's training data.
-- Use `--heavy` (GPT-5.5) for the highest quality answers at the cost of higher
-  API usage.
+- Use `--heavy` (`xhigh` reasoning effort, configured `max`) for the highest quality answers at
+  the cost of higher API usage.
 
 **See also:** Section 6.5 (Chain of Verification) for a detailed explanation of
 the CoVe methodology.
@@ -1720,7 +1701,7 @@ litassist test
 | Google CSE | Search API access, Jade.io CSE query |
 | HTTP scraping | Direct HTTP fetching |
 | PDF fetching | PDF download and extraction |
-| BYOK reminder | Lists configured models that require BYOK at OpenRouter (e.g. `openai/o3-pro`) and points at the OpenRouter integrations dashboard. Does not verify BYOK actually works — OpenRouter exposes no programmatic BYOK status check; misconfiguration surfaces on first command call. |
+| BYOK reminder | Lists configured models that appear in `BYOK_REQUIRED_MODELS` (`litassist/cli.py`) and points at the OpenRouter integrations dashboard. No currently configured model is in that list, so nothing is printed. Does not verify BYOK actually works -- OpenRouter exposes no programmatic BYOK status check; misconfiguration surfaces on first command call. |
 
 Placeholder credentials (containing `YOUR_`) are detected and skipped
 automatically. The test reports which services are operational and which need
@@ -2135,9 +2116,9 @@ by three switches:
 
 **--heavy:**
 
-Substitutes GPT-5.5 (with maximum reasoning effort) for the standard
-verification model. This provides the highest quality verification at higher cost.
-Available on: `extractfacts`, `brainstorm`, `strategy`, `draft`, `verify`,
+Substitutes GPT-6.2 Sol at `xhigh` reasoning effort (configured `max`) for the standard
+verification setting. This provides the highest quality verification at higher cost.
+Available on: `extractfacts`, `strategy`, `draft`, `verify`,
 `verify-cove`.
 
 **--noverify:**
@@ -2145,15 +2126,10 @@ Available on: `extractfacts`, `brainstorm`, `strategy`, `draft`, `verify`,
 Skips the verification stage entirely. Use this during iteration and testing, but
 never for documents intended for court or client review.
 
-**Auto-verification triggers in draft:**
+**Verification in draft:**
 
-The draft command includes automatic hallucination detection that triggers
-verification when the output contains:
-
-- Citations (case references, legislation)
-- Percentage claims or statistical assertions
-- Strong legal conclusions
-- Statutory section references
+The draft command runs the verification chain on every output unless
+`--noverify` is given.
 
 ---
 
@@ -2161,60 +2137,70 @@ verification when the output contains:
 
 ### 7.1 Task-Based Model Selection
 
-LitAssist matches each command to the model best suited for its job:
+LitAssist assigns each command a model by task:
 
 Current model assignments are defined in `litassist/llm/model_configs.yaml`. Registered commands are defined in `litassist/commands/__init__.py`.
 
-| Role | Purpose | Model | Commands |
+| Role | Purpose | Model | Config keys |
 |------|---------|-------|----------|
-| **Legal Reasoning** | Extraction, digest, case planning, light verification, CoVe scaffolding | Claude Sonnet 4.6 | 12 |
-| **Advanced Drafting** | Documents, briefs, deep analysis | o3-pro | 5 |
-| **Critical Verification** | Highest-stakes soundness checks | GPT-5.5 | 4 |
-| **Standard Verification** | Self-critique, CoVe answers | GPT-5.5 | 2 |
-| **Strategy and Soundness** | Strategic options and logical soundness analysis | Claude Opus 4.7 | 2 |
-| **Lookup Synthesis & Fact Merge** | Case-law research synthesis; case_facts merging (updatefacts) | Gemini 3.5 Flash | 2 |
-| **Creative Ideation** | Unorthodox brainstorming | Grok 4.20 | 1 |
+| **Legal Reasoning** | Extraction, digest, case planning, light verification, CoVe scaffolding | Claude Sonnet 5.5 | 12 |
+| **Advanced Drafting** | Documents, briefs, deep analysis | Claude Opus 5.5 (`draft`); GPT-6.2 Sol (`barbrief`, `counselnotes`, `brainstorm-analysis`) | 4 |
+| **Critical Verification** | Highest-stakes (`--heavy`) checks | GPT-6.2 Sol | 4 |
+| **Standard Verification** | Self-critique, CoVe answers, faithfulness grounding, judge-eval | GPT-6.2 Sol | 4 |
+| **Strategy and Soundness** | Strategic options, full case plans and logical soundness analysis | Claude Opus 5.5 | 3 |
+| **Lookup Synthesis & Fact Merge** | Case-law research synthesis; case_facts merging (updatefacts) | Gemini 4 Hydrogen | 4 |
+| **Creative Ideation** | Unorthodox brainstorming | Grok 4.7 | 1 |
 
 **Rationale for task specialisation:**
 
-- **Verification** stages use GPT-5.5 for both standard and heavy paths, with
+- The November 2026 model for each key is the newest release in its vendor
+  line at a chosen tier, read from the OpenRouter catalogue; no quality evaluation was run (see
+  [UPDATES.md](../../UPDATES.md) section 4.2).
+- **Verification** stages use GPT-6.2 Sol for both standard and heavy paths, with
   reasoning effort increased for heavy modes.
-- **Legal reasoning** (Sonnet 4.6) handles the bulk of work at $3/$15 per M
-  tokens with 1M context window and strong legal benchmarks.
-- **Drafting** (o3-pro) provides extended reasoning traces for structured
-  document generation.
-- **Creative** (Grok 4.20) uses high temperature with auto-verification.
+- **Legal reasoning** (Sonnet 5.5) covers the most config keys (12 of 32) at
+  $2/$10 per M tokens with a 1M-token context window.
+- **Drafting** (`draft`) runs on Opus 5.5 rather than GPT-6.2 Sol so that the
+  generator differs from the inline verifier (`verification` /
+  `verification-heavy`) and from `judge-eval`, which both run on GPT-6.2 Sol.
+- **Creative** (Grok 4.7) uses high temperature.
 
 ### 7.2 Complete Command-to-Model Assignment Table
 
-| Config Key | Model | Command / Stage | BYOK |
-|-----------|-------|-----------------|------|
-| `extractfacts` | Claude Sonnet 4.6 | Fact extraction | No |
-| `updatefacts` | Gemini 3.5 Flash | Merge sources into case_facts | No |
-| `lookup` | Gemini 3.5 Flash | Case law research synthesis | No |
-| `digest-summary` | Claude Sonnet 4.6 | Document summary | No |
-| `digest-issues` | Claude Sonnet 4.6 | Issue identification | No |
-| `brainstorm-orthodox` | Claude Sonnet 4.6 | Orthodox strategies | No |
-| `brainstorm-unorthodox` | Grok 4.20 | Unorthodox strategies | No |
-| `brainstorm-analysis` | o3-pro | Strategy ranking and top 5 | Yes |
-| `strategy` | Claude Opus 4.7 | Strategic options | No |
-| `strategy-analysis` | o3-pro | Strategy analysis | Yes |
-| `draft` | o3-pro | Document generation | Yes |
-| `counselnotes` | o3-pro | Advocate analysis | Yes |
-| `barbrief` | o3-pro | Barrister's brief | Yes |
-| `caseplan` | Claude Opus 4.7 | Full plan generation | No |
-| `caseplan-assessment` | Claude Sonnet 4.6 | Budget assessment | No |
-| `verification` | GPT-5.5 | Standard citation verification | No |
-| `verification-heavy` | GPT-5.5 | Heavy citation verification | No |
-| `verify-reasoning` | Claude Sonnet 4.6 | Reasoning trace analysis | No |
-| `verify-reasoning-heavy` | GPT-5.5 | Heavy reasoning analysis | No |
-| `verify-soundness` | Claude Opus 4.7 | Legal soundness review | No |
-| `verify-soundness-heavy` | GPT-5.5 | Heavy soundness review | No |
-| `cove-questions` | Claude Sonnet 4.6 | CoVe question generation | No |
-| `cove-answers` | GPT-5.5 | CoVe independent answers | No |
-| `cove-answers-heavy` | GPT-5.5 | CoVe heavy answers | No |
-| `cove-verify` | Claude Sonnet 4.6 | CoVe inconsistency detection | No |
-| `cove-final` | Claude Sonnet 4.6 | CoVe final output | No |
+| Config Key | Model | Command / Stage |
+|-----------|-------|-----------------|
+| `extractfacts` | Claude Sonnet 5.5 | Fact extraction |
+| `updatefacts` | Gemini 4 Hydrogen | Merge sources into case_facts |
+| `lookup` | Gemini 4 Hydrogen | Case law research synthesis |
+| `lookup-irac` | Gemini 4 Hydrogen | Lookup analysis, `--mode irac` |
+| `lookup-broad` | Gemini 4 Hydrogen | Lookup analysis, `--mode broad` |
+| `digest-summary` | Claude Sonnet 5.5 | Document summary |
+| `digest-issues` | Claude Sonnet 5.5 | Issue identification |
+| `brainstorm-orthodox` | Claude Sonnet 5.5 | Orthodox strategies |
+| `brainstorm-unorthodox` | Grok 4.7 | Unorthodox strategies |
+| `brainstorm-analysis` | GPT-6.2 Sol | Strategy ranking and top 5 |
+| `strategy` | Claude Opus 5.5 | Strategic options |
+| `draft` | Claude Opus 5.5 | Document generation |
+| `counselnotes` | GPT-6.2 Sol | Advocate analysis |
+| `barbrief` | GPT-6.2 Sol | Barrister's brief |
+| `caseplan` | Claude Opus 5.5 | Full plan generation |
+| `caseplan-assessment` | Claude Sonnet 5.5 | Budget assessment |
+| `verification` | GPT-6.2 Sol | Inline LLM verification (extractfacts, strategy, draft; brainstorm `--verify`) |
+| `verification-heavy` | GPT-6.2 Sol | Inline LLM verification with `--heavy` |
+| `verify-reasoning` | Claude Sonnet 5.5 | Reasoning trace analysis |
+| `verify-reasoning-heavy` | GPT-6.2 Sol | Heavy reasoning analysis |
+| `verify-soundness` | Claude Opus 5.5 | Legal soundness review |
+| `verify-soundness-heavy` | GPT-6.2 Sol | Heavy soundness review |
+| `judge-eval` | GPT-6.2 Sol | Offline judge evaluation harness (`test-scripts/test_judge_eval.py`) |
+| `cove` | Claude Sonnet 5.5 | CoVe (not requested by any command) |
+| `cove-questions` | Claude Sonnet 5.5 | CoVe question generation |
+| `cove-answers` | GPT-6.2 Sol | CoVe independent answers |
+| `cove-answers-heavy` | GPT-6.2 Sol | CoVe heavy answers |
+| `cove-verify` | Claude Sonnet 5.5 | CoVe inconsistency detection |
+| `cove-final` | Claude Sonnet 5.5 | CoVe final output |
+| `faithfulness-claims` | Claude Sonnet 5.5 | Faithfulness claim extraction |
+| `faithfulness-align` | GPT-6.2 Sol | Faithfulness grounding classification |
+| `faithfulness-addendum` | Claude Sonnet 5.5 | Faithfulness corrective addendum |
 
 All model assignments are defined in `litassist/llm/model_configs.yaml`.
 
@@ -2230,16 +2216,31 @@ Each model configuration includes parameters that control its behaviour:
 | `disable_tools` | Prevents the model from attempting tool calls | Always `true` |
 | `enforce_citations` | Requires the model to include citations in output | `true` for extractfacts |
 | `verbosity` | Controls output detail level | `low`, `medium`, `high` |
-| `min_p` | Minimum probability threshold (Grok 4.20) | 0.05 |
-| `repetition_penalty` | Discourages repetitive output (Grok 4.20) | 1.2 |
+| `min_p` | Minimum probability threshold (forwarded for Grok 4.7, which does not list it) | 0.05 |
+| `repetition_penalty` | Discourages repetitive output (forwarded for Grok 4.7, which does not list it) | 1.2 |
+
+Not every configured parameter reaches the model. The parameter layer
+(`litassist/llm/parameter_handler.py`) adapts them per model family:
+
+- `temperature` and `top_p` are sent only for the four Gemini keys and the Grok
+  key. Claude Sonnet 5.5, Claude Opus 5.5 and GPT-6.2 Sol accept neither, so for
+  every Claude and GPT key they stay in `model_configs.yaml` as the recorded
+  intent but are not sent.
+- Reasoning is mandatory on all five configured models and cannot be switched
+  off; `low` is the lowest tier that takes effect. `max` is sent as `xhigh` to
+  the Claude and GPT models and as `high` to Gemini and Grok. `caseplan` sets no
+  `thinking_effort`, so it runs at the provider default (`high`).
+- `verbosity` is sent to the Claude and GPT models where configured, and never
+  to Gemini or Grok.
 
 **Why parameters vary by command:**
 
-- `extractfacts` uses temperature=0 and top_p=0.15 for maximum determinism in
-  fact extraction
+- `extractfacts` is configured with temperature=0 and top_p=0.15 for
+  determinism in fact extraction; neither is sent to Claude Sonnet 5.5
 - `brainstorm-unorthodox` uses temperature=0.8 with repetition_penalty=1.2 to
   encourage creative, non-repetitive strategies
-- Verification models use temperature=0.2 for consistent, reproducible checks
+- Verification keys are configured with temperature=0.2 for consistent checks;
+  they all run on Claude or GPT models, so it is not sent
 - `draft` and `barbrief` use verbosity="high" for comprehensive output
 
 ### 7.4 OpenRouter Routing
@@ -2247,17 +2248,16 @@ Each model configuration includes parameters that control its behaviour:
 All LLM calls route through OpenRouter's API. Model names follow the
 `provider/model` convention with a `/` separator:
 
-- `openai/o3-pro`
-- `openai/gpt-5.5`
-- `anthropic/claude-sonnet-4.6`
-- `x-ai/grok-4.20`
-- `anthropic/claude-opus-4.7`
+- `anthropic/claude-sonnet-5.5`
+- `anthropic/claude-opus-5.5`
+- `openai/gpt-6.2-sol`
+- `google/gemini-4-hydrogen`
+- `x-ai/grok-4.7`
 
-OpenRouter handles authentication, rate limiting, and provider routing. BYOK
-commands (those using `openai/o3-pro`) require an OpenAI provider key added in
-the OpenRouter integrations dashboard. This project does not carry a separate
-OpenAI key in `config.yaml`; only `openrouter.api_key` is the bearer token for
-LLM requests.
+OpenRouter handles authentication, rate limiting, and provider routing.
+Provider keys for BYOK, if used, are added in the OpenRouter integrations
+dashboard. This project does not carry a separate provider key in
+`config.yaml`; only `openrouter.api_key` is the bearer token for LLM requests.
 
 The `disable_tools: true` parameter is set on all model configurations to prevent
 models from attempting tool calls, which is not supported in LitAssist's pipeline.
@@ -2403,8 +2403,9 @@ litassist verify draft.txt --heavy --cove \
   --reference 'exhibits/*.pdf'
 ```
 
-Uses GPT-5.5 for all verification stages and provides reference documents for
-both standard verification and CoVe.
+Uses GPT-6.2 Sol at `xhigh` reasoning effort (configured `max`) for the reasoning, soundness
+and CoVe answer stages, and provides reference documents for both standard
+verification and CoVe.
 
 **Standalone CoVe for specific documents:**
 
@@ -2519,18 +2520,6 @@ YAML is sensitive to formatting.
 
 ### 10.2 API Connectivity
 
-**BYOK not configured:**
-
-```
-BYOK required for o3-pro
-```
-
-Commands using `openai/o3-pro` (draft, counselnotes, barbrief,
-brainstorm-analysis, strategy-analysis) require an OpenAI provider key added
-to OpenRouter integrations. Open `https://openrouter.ai/settings/integrations`,
-add the OpenAI key there, and confirm `openrouter.api_key` is valid locally.
-This project does not carry a separate OpenAI key in `config.yaml`.
-
 **OpenRouter connection failures:**
 
 Check that `openrouter.api_key` is valid and that the `api_base` URL is correct.
@@ -2612,7 +2601,6 @@ Some options are required for specific commands. Check the command reference
 | Error | Cause | Resolution |
 |-------|-------|------------|
 | `config.yaml missing key 'X'` | Required config section missing | Add the section to config.yaml |
-| `BYOK required for o3-pro` | OpenAI provider key not configured at OpenRouter | Add it at https://openrouter.ai/settings/integrations |
 | `Google CSE quota exceeded` | 100 daily free requests used | Wait or enable paid usage |
 | `Invalid YAML in config.yaml` | Syntax error in config file | Fix YAML formatting |
 | `No config.yaml found` | Config not at expected path | Create at `~/.config/litassist/config.yaml` |
