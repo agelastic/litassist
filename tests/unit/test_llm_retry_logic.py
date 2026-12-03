@@ -48,7 +48,7 @@ class TestLLMRetryLogic:
         mock_client.chat.completions.create.side_effect = [
             RateLimitError(
                 message="429",
-                response=Mock(status_code=429),
+                response=MagicMock(status_code=429),
                 body={"error": {"message": "429"}},
             ),
             success_response,
@@ -91,12 +91,12 @@ class TestLLMRetryLogic:
         mock_client.chat.completions.create.side_effect = [
             RateLimitError(
                 message="Rate limit exceeded",
-                response=Mock(status_code=429),
+                response=MagicMock(status_code=429),
                 body={"error": {"message": "Rate limit exceeded"}},
             ),
             RateLimitError(
                 message="Rate limit exceeded",
-                response=Mock(status_code=429),
+                response=MagicMock(status_code=429),
                 body={"error": {"message": "Rate limit exceeded"}},
             ),
             success_response,
@@ -130,7 +130,7 @@ class TestLLMRetryLogic:
 
         # First call raises APIConnectionError, second succeeds
         mock_client.chat.completions.create.side_effect = [
-            APIConnectionError(request=Mock()),
+            APIConnectionError(request=MagicMock()),
             success_response,
         ]
 
@@ -154,7 +154,7 @@ class TestLLMRetryLogic:
         # Create an error that looks like a 413
         error = BadRequestError(
             message="413 Request Entity Too Large",
-            response=Mock(status_code=413),
+            response=MagicMock(status_code=413),
             body={"error": {"message": "413 Request Entity Too Large"}},
         )
         mock_client.chat.completions.create.side_effect = error
@@ -244,7 +244,7 @@ class TestLLMRetryLogic:
         # Always raise RateLimitError
         mock_client.chat.completions.create.side_effect = RateLimitError(
             message="Rate limit exceeded",
-            response=Mock(status_code=429),
+            response=MagicMock(status_code=429),
             body={"error": {"message": "Rate limit exceeded"}},
         )
 

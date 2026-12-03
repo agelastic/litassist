@@ -428,10 +428,10 @@ In priority order.
 4. AustLII fetches were challenged by Cloudflare (HTTP 403) on 28/11/2026 for
    plain `requests` and for `curl_cffi` with both `chrome136` and `chrome`.
    Not yet known whether that is specific to this network.
-5. As observed on 28/11/2026, a fresh install resolves `openai` 3.60, under
-   which five tests in `tests/unit/test_llm_retry_logic.py` fail because they
-   build SDK exceptions from bare `Mock()` objects. Runtime code is not
-   affected.
+5. Done 03/12/2026 (see 9): five tests in
+   `tests/unit/test_llm_retry_logic.py` failed on a fresh install, which
+   resolves `openai` 3.x, because they built SDK exceptions from bare
+   `Mock()` objects. Runtime code was not affected.
 6. The local `.git/hooks/pre-commit` calls whatever `ruff` and `pytest` are
    first on `PATH`, and skips pytest for YAML-only commits. There is no ruff
    configuration, so a current ruff reports about 1,188 findings that ruff
@@ -523,3 +523,10 @@ findings were folded in except one: it read `COUNSELNOTES_GUIDE.md`'s
 citation check in lenient mode on every call unless told to skip it
 (`litassist/llm/client.py`, `litassist/llm/citation_handler.py`), so that line
 stays.
+
+CI on the pull request failed on that test file: CI installs dependencies
+fresh, and `openai` 3.x exceptions check `name in request.headers`, which a
+bare `Mock()` does not support. The six exception constructions in
+`tests/unit/test_llm_retry_logic.py` now use `MagicMock()`. The full unit
+suite passes with `openai` 2.33 (the repo venv) and 3.63 on Python 3.12 (a
+fresh install of `requirements.txt` and `requirements-test.txt`, as CI does).
