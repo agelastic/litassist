@@ -1,6 +1,6 @@
 # LitAssist updates
 
-Last updated: 03/12/2026
+Last updated: 04/12/2026
 
 Single record of the November 2026 maintenance work: what was audited, what
 was changed, how it was checked, and what is still open. Later work in this
@@ -282,11 +282,10 @@ the Grok timing in the reasoning bullet was observed on live calls (see
   the window grow with them: the draft preflight limit in
   `litassist/commands/draft/core.py` (70% of the window) and the input
   budgets from `LLMClientFactory.get_input_budget_for_command` (80%).
-- `judge-eval` now runs on GPT-6.2 Sol. The stored scores in
-  `test-scripts/judge_eval/baseline/baseline_scores.yaml` were produced by the
-  GPT-5.5 judge, so a regression comparison against them is not meaningful
-  until the baseline is regenerated (`test-scripts/test_judge_eval.py
-  --update-baseline`, real API cost).
+- `judge-eval` now runs on GPT-6.2 Sol, which scores the same fixtures very
+  differently from the GPT-5.5 judge. The baseline in
+  `test-scripts/judge_eval/baseline/baseline_scores.yaml` was regenerated on
+  04/12/2026 (see 10).
 - Separation between generator and checker is kept: `draft` (Opus 5.5) is
   verified and judged by GPT-6.2 Sol; the CoVe answer stage (GPT-6.2 Sol)
   differs from the question, verify and final stages (Sonnet 5.5);
@@ -360,7 +359,9 @@ Not done:
 - `litassist test` was not run.
 - No full command (`draft`, `lookup`, `brainstorm` and so on) was run end to
   end on a real matter.
-- The judge-eval harness was not run, so there is no quality comparison
+- The judge-eval harness was run on 04/12/2026 to regenerate its baseline
+  (see 10). The fixtures are frozen outputs of the old models, so that run
+  compares judges, not generators: there is still no quality comparison
   between any old model and its replacement.
 
 ## 7. Known limits left in place
@@ -410,10 +411,10 @@ Not done:
 
 In priority order.
 
-1. Run each main command once on a real matter, and run the judge-eval
-   fixtures to compare quality and regenerate the judge baseline. Both cost
-   real API credits. Fix cost logging under BYOK first if the cost of those
-   runs matters (see 7).
+1. Run each main command once on a real matter, and regenerate the four
+   judge fixtures with the new models to compare quality against the frozen
+   ones. Both cost real API credits. Fix cost logging under BYOK first if
+   the cost of those runs matters (see 7).
 2. Google Custom Search JSON API stops for existing customers on 01/01/2027.
    Four modules call it: `litassist/cli.py` (`litassist test`),
    `litassist/citation/google_cse.py` (citation verification for every
@@ -450,6 +451,11 @@ In priority order.
     court codes containing digits (`FedCFamC*`); `docs/legislation/FOIA.md`
     is a superseded compilation; `ROADMAP.md` and `TODO.md` carry items for
     features that were removed.
+11. Calibrate P-JUDGE and P-FAITH against labelled examples. Neither has
+    human-labelled ground truth, so their false-positive and false-negative
+    rates are unknown, and the judge's `faithfulness` dimension is not
+    stable enough to gate on at the current tolerance (see 10). Also
+    recorded under Pending Tasks in `TODO.md`.
 
 ## 9. Documentation pass (03/12/2026)
 
@@ -530,3 +536,65 @@ bare `Mock()` does not support. The six exception constructions in
 `tests/unit/test_llm_retry_logic.py` now use `MagicMock()`. The full unit
 suite passes with `openai` 2.33 (the repo venv) and 3.63 on Python 3.12 (a
 fresh install of `requirements.txt` and `requirements-test.txt`, as CI does).
+
+## 10. Judge baseline and faithfulness check (04/12/2026)
+
+### 10.1 P-JUDGE baseline regenerated
+
+`test-scripts/test_judge_eval.py` was run twice on the four frozen Harper
+fixtures with the new judge (GPT-6.2 Sol, `max` sent as `xhigh`). The
+fixtures are unchanged outputs of the old models, so every difference below
+is the judge, not the output. Run B was written as the new baseline with
+`--update-baseline`; the tolerance stays 8.
+
+| Case | Dimension | GPT-5.5 baseline | Run A | Run B (new baseline) |
+|---|---|---|---|---|
+| draft | overall | 82 | 61 | 61 |
+| draft | faithfulness | 72 | 10 | 23 |
+| draft | citation_grounding | 70 | 48 | 43 |
+| draft | aglc_format | 84 | 85 | 79 |
+| extractfacts | overall | 77 | 62 | 61 |
+| extractfacts | faithfulness | 72 | 18 | 18 |
+| extractfacts | citation_grounding | 45 | 28 | 26 |
+| lookup | overall | 57 | 63 | 56 |
+| lookup | faithfulness | 45 | 58 | 28 |
+| lookup | aglc_format | 62 | 76 | 72 |
+| strategy | overall | 73 | 67 | 65 |
+| strategy | faithfulness | 84 | 71 | 63 |
+| strategy | citation_grounding | 33 | 31 | 24 |
+
+Dimensions not shown moved by 7 points or fewer between all three columns.
+
+What this shows:
+
+- The new judge is much harsher on `faithfulness` and `citation_grounding`
+  for the draft and extractfacts cases. Its stated reasons are specific
+  additions in the outputs that the source brief does not support (for
+  example "no verbal warnings were given" where the brief says the client
+  "does not recall any"). The rubric deducts 15 to 30 points per such item,
+  so the score depends heavily on how many the judge lists.
+- Between the two runs, every dimension agreed within the tolerance of 8
+  except `faithfulness`: 13 points apart on the draft case and 30 on the
+  lookup case. `overall` differed by at most 7.
+- So the baseline is usable for `overall` and the other dimensions, and a
+  single-run `faithfulness` regression or improvement should be treated as
+  unconfirmed until it repeats. The tolerance was not changed on the
+  strength of two runs.
+
+### 10.2 P-FAITH check
+
+`litassist verify --faithfulness --reference` was run once on the Harper
+draft fixture against its source brief. All three stages ran on their new
+models (claims and addendum on Sonnet 5.5, classification on GPT-6.2 Sol),
+the output parsed, and a separate addendum was written. Result: 45 claims,
+17 supported, 23 unsupported, 0 contradicted, 5 placeholders, score 42/100.
+The unsupported claims include the same kind of addition the judge flagged,
+and also the letter's own content (its date, addressee and demands), which
+no source could support. There is no run on the old models to compare with,
+so this shows the checker works on the new models, not whether it changed.
+
+### 10.3 Cost and what stays open
+
+The three runs made 11 LLM calls, about USD 0.88 at list prices from the
+logged token counts. Calibrating either tool against labelled examples was
+not attempted; it is open item 11 in section 8.
