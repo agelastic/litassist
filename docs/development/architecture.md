@@ -74,7 +74,7 @@ The 12 registered user-facing commands are: `lookup`, `digest`, `extractfacts`, 
 
 ### 5. Logging
 - `litassist/logging/` package with `log_task_event()` as the primary API.
-- Every LLM call logged with timestamp, model, parameters, token counts, and costs. For BYOK calls OpenRouter returns `usage.cost` = 0, so the logged cost reads 0; the provider cost appears only on OpenRouter's generation record.
+- Every LLM call logged with timestamp, model, parameters, token counts, and costs. For BYOK calls OpenRouter returns `usage.cost` = 0 and reports the provider's charge separately; the logged cost is the sum.
 - Command outputs saved to `outputs/`; audit logs saved to `logs/`.
 
 ## External Integrations

@@ -123,7 +123,7 @@ client.chat.completions.create(
 )
 ```
 
-`extra_body` is always sent: `execute_api_call_with_retry()` also adds `usage: {"include": true}`, which asks OpenRouter to return the call's cost in the response usage. For calls that run on the account's own provider keys (BYOK), OpenRouter returns a cost of 0, so the logged cost reads 0.
+`extra_body` is always sent: `execute_api_call_with_retry()` also adds `usage: {"include": true}`, which asks OpenRouter to return the call's cost in the response usage. For calls that run on the account's own provider keys (BYOK), OpenRouter returns a cost of 0 and reports the provider's charge as `cost_details.upstream_inference_cost`; `extract_usage_data()` adds it to the cost.
 
 ## Worked example
 

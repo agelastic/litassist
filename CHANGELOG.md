@@ -1,6 +1,6 @@
 # Changelog
 
-Last updated: 03/12/2026
+Last updated: 04/12/2026
 
 All notable changes to LitAssist will be documented in this file.
 
@@ -24,6 +24,10 @@ Historical dated sections preserve the model names that were current when those 
   the `claude_opus_4_8` family, so reasoning effort is sent and sampling is dropped; the
   sampling guard test also fails when a configured `thinking_effort` would be dropped.
 - The brainstorm facts-size cap is the smallest input budget of the three stage models.
+- Logged cost includes the provider's charge for calls that run on the account's own
+  provider keys (BYOK). OpenRouter returns `usage.cost` 0 (or only its fee) for those and reports the
+  charge as `cost_details.upstream_inference_cost`; `extract_usage_data` adds the two.
+- P-JUDGE baseline regenerated for the GPT-6.2 Sol judge.
 - Details, live checks and open items: `UPDATES.md`.
 
 ### Added

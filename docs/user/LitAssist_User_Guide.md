@@ -733,9 +733,9 @@ Every LLM request and response is logged with timestamp, model, token counts,
 and costs. Format is controlled by `--log-format` (CLI) or `log_format`
 (config.yaml). Log files are named `{tag}_{YYYYMMDD}-{HHMMSS}.{json|md}`.
 
-The logged cost is the `usage.cost` figure OpenRouter returns. For calls made
-with your own provider keys (BYOK) OpenRouter returns 0, so the logged cost
-reads 0; the provider's charge appears only on OpenRouter's generation record.
+The logged cost comes from the usage OpenRouter returns with each response. For calls made
+with your own provider keys (BYOK) OpenRouter returns 0 there and reports the
+provider's charge separately; the logged cost includes that charge.
 
 ---
 

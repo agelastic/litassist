@@ -6,7 +6,7 @@ from litassist.llm.client import LLMClient
 from litassist.llm.response_parser import extract_content_and_usage
 
 
-def _resp(content, *, cost, gen_id, prompt=10, completion=20):
+def _resp(content, *, cost, gen_id, prompt=10, completion=20, **extra_usage):
     r = Mock()
     r.id = gen_id
     r.choices = [Mock()]
@@ -19,6 +19,7 @@ def _resp(content, *, cost, gen_id, prompt=10, completion=20):
         "completion_tokens": completion,
         "total_tokens": prompt + completion,
         "cost": cost,
+        **extra_usage,
     }
     r.usage = Mock(model_dump=lambda: dict(usage))
     return r
@@ -30,6 +31,75 @@ def test_response_parser_captures_cost_and_generation_id():
     )
     assert usage["cost"] == 0.0123
     assert usage["generation_id"] == "gen-abc"
+
+
+def test_byok_call_reports_provider_cost():
+    """Under BYOK OpenRouter returns cost 0 and puts the provider's charge in
+    cost_details; the captured cost must be the provider's charge."""
+    _content, usage = extract_content_and_usage(
+        _resp(
+            "hi",
+            cost=0,
+            gen_id="gen-byok",
+            is_byok=True,
+            cost_details={"upstream_inference_cost": 0.0421},
+        )
+    )
+    assert usage["cost"] == 0.0421
+
+
+def test_byok_fee_and_provider_cost_are_added():
+    _content, usage = extract_content_and_usage(
+        _resp(
+            "hi",
+            cost=0.25,
+            gen_id="gen-fee",
+            is_byok=True,
+            cost_details={"upstream_inference_cost": 0.5},
+        )
+    )
+    assert usage["cost"] == 0.75
+
+
+def test_non_byok_cost_is_not_changed_by_cost_details():
+    _content, usage = extract_content_and_usage(
+        _resp(
+            "hi",
+            cost=0.5,
+            gen_id="gen-std",
+            is_byok=False,
+            cost_details={"upstream_inference_cost": 0.5},
+        )
+    )
+    assert usage["cost"] == 0.5
+
+
+def test_byok_without_provider_cost_keeps_cost():
+    _content, usage = extract_content_and_usage(
+        _resp("hi", cost=0, gen_id="gen-none", is_byok=True, cost_details=None)
+    )
+    assert usage["cost"] == 0
+
+
+@patch("litassist.config.CONFIG")
+@patch("litassist.llm.client.execute_api_call_with_retry")
+def test_complete_sums_provider_cost_across_byok_calls(mock_execute, mock_config):
+    mock_config.or_key = "test_key"
+    byok = dict(is_byok=True)
+    empty = _resp(
+        "", cost=0, gen_id="gen-a", cost_details={"upstream_inference_cost": 0.25}, **byok
+    )
+    final = _resp(
+        "Final", cost=0, gen_id="gen-b", cost_details={"upstream_inference_cost": 0.5}, **byok
+    )
+    mock_execute.side_effect = [empty, final]
+
+    client = LLMClient(model="google/gemini-4-hydrogen", temperature=0.2)
+    _content, usage = client.complete(
+        [{"role": "user", "content": "Q"}], skip_citation_verification=True
+    )
+    assert mock_execute.call_count == 2
+    assert usage["cost"] == 0.75
 
 
 @patch("litassist.config.CONFIG")

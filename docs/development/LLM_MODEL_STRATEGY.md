@@ -212,8 +212,8 @@ https://openrouter.ai/settings/integrations
 OpenRouter's generation records for the 28/11/2026 live checks show every call ran
 on the account's own provider keys for Anthropic, OpenAI, Google and xAI. Whether
 any current model requires BYOK is not known. For BYOK calls OpenRouter returns
-`usage.cost` = 0, so LitAssist's logged cost reads 0; the provider cost appears only
-on OpenRouter's generation record.
+`usage.cost` = 0 and reports the provider's charge separately; LitAssist's logged
+cost is the sum.
 
 **For detailed configuration**, see `MODEL_CONFIGURATION.md`:
 - Complete COMMAND_CONFIGS dictionary

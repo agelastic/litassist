@@ -1,6 +1,6 @@
 # LitAssist Model Configuration Guide
 
-Last updated: 03/12/2026
+Last updated: 04/12/2026
 **Status**: Technical Reference - See `LLM_MODEL_STRATEGY.md` for strategy overview
 
 ## Overview
@@ -202,8 +202,10 @@ live checks of 28/11/2026 show every call ran on the account's own provider
 keys for Anthropic, OpenAI, Google and xAI. Whether any current model requires
 BYOK is not known.
 
-Under BYOK, OpenRouter returns `usage.cost` = 0, so the cost LitAssist logs
-reads 0; the provider cost appears only on OpenRouter's generation record.
+Under BYOK, OpenRouter returns `usage.cost` = 0 (or only its own BYOK fee) and
+reports the provider's charge as `cost_details.upstream_inference_cost`;
+LitAssist adds the two, so the logged cost includes the provider's charge as
+OpenRouter reports it.
 
 ## Retry Logic Configuration
 
@@ -258,7 +260,7 @@ for Claude and GPT keys they are recorded intent.
 - Sonnet 5.5 and GPT-6.2 Sol share the same listed price and carry 23 of the 32 configurations
 - Opus 5.5, the highest listed price, is used for `draft`, `strategy`, `caseplan` and `verify-soundness`
 - Per-call cost also depends on reasoning tokens; reasoning is mandatory on all five models
-- Under BYOK the logged cost reads 0 (see "OpenRouter Configuration")
+- The logged cost includes the provider's charge under BYOK (see "OpenRouter Configuration")
 
 **Model Cost Tiers** (listed price, USD per million tokens, input / output):
 - Claude Opus 5.5: $4 / $20
@@ -447,7 +449,7 @@ digest-summary:
 1. **Never Change Model Identifiers**: They are exact API endpoints
 2. **Use OpenRouter**: Primary routing for all models
 3. **Respect Restrictions**: Model-specific parameter limitations
-4. **Monitor Costs**: Under BYOK the logged cost reads 0; check the provider cost on OpenRouter's generation record
+4. **Monitor Costs**: The logged cost is OpenRouter's charge plus, under BYOK, the provider's charge
 5. **Test Thoroughly**: Verify model behavior before production use
 
 ## Verification Optimization (2025 Enhancement)

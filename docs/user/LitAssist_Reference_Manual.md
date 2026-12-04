@@ -381,8 +381,8 @@ Every LLM request and response is logged with full detail:
 - Complete response received
 - Token counts (prompt, completion, total)
 - Cost information (from OpenRouter; for calls run on your own provider keys
-  (BYOK) OpenRouter reports a cost of 0, so the logged cost reads 0 and the
-  provider cost appears only on OpenRouter's generation record)
+  (BYOK) the logged cost includes the provider's charge that OpenRouter
+  reports for the call)
 - Error details and retry attempts (if any)
 
 Logs are never truncated. This provides a complete audit trail for compliance and

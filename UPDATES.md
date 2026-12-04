@@ -385,12 +385,9 @@ Not done:
   (`litassist/llm/api_handlers.py`). In the live checks single calls of up
   to 413 seconds completed in one attempt, so that value did not cap total
   call time. Long reasoning calls simply take that long.
-- Cost logging reads zero. The client records `usage.cost` from OpenRouter
-  (`litassist/llm/response_parser.py`, summed in `litassist/llm/usage.py`),
-  and for the BYOK calls above OpenRouter returned `cost: 0`. The provider
-  cost quoted in this document was read from `upstream_inference_cost` on
-  the generation record; the logged usage keeps only `cost`. Every LLM log
-  from the live checks therefore shows a cost of 0.
+- Cost logging read zero for BYOK calls until 04/12/2026 (fixed, see 11).
+  LLM logs written before that, including those from the live checks,
+  show a cost of 0.
 - `max` effort is sent as `xhigh` for the `gpt5.5` and Opus families although
   the catalogue now lists a native `max` tier for the configured models.
 - One source comment still mentions o3-pro and was left as it is: the
@@ -413,8 +410,7 @@ In priority order.
 
 1. Run each main command once on a real matter, and regenerate the four
    judge fixtures with the new models to compare quality against the frozen
-   ones. Both cost real API credits. Fix cost logging under BYOK first if
-   the cost of those runs matters (see 7).
+   ones. Both cost real API credits.
 2. Google Custom Search JSON API stops for existing customers on 01/01/2027.
    Four modules call it: `litassist/cli.py` (`litassist test`),
    `litassist/citation/google_cse.py` (citation verification for every
@@ -598,3 +594,34 @@ so this shows the checker works on the new models, not whether it changed.
 The three runs made 11 LLM calls, about USD 0.88 at list prices from the
 logged token counts. Calibrating either tool against labelled examples was
 not attempted; it is open item 11 in section 8.
+
+## 11. Cost logging under BYOK (04/12/2026)
+
+LitAssist records the cost OpenRouter returns with each response
+(`usage.cost`, read in `litassist/llm/response_parser.py` and summed across
+the calls of one completion in `litassist/llm/usage.py`). The calls on this
+account ran on its own provider keys, for which OpenRouter charged nothing
+itself, so that field was 0 and every logged cost read 0.
+
+The same response carries the provider's charge. A raw usage object from one
+call on 04/12/2026 contained `"cost": 0`, `"is_byok": true` and
+`"cost_details": {"upstream_inference_cost": ...}`. The user and developer
+documents updated in section 9 said the provider cost appeared only on
+OpenRouter's generation record; that was wrong and is corrected.
+
+`extract_usage_data` now adds `cost_details.upstream_inference_cost` to
+`cost` when `is_byok` is true. Calls that are not BYOK are unchanged. Five
+unit tests in `tests/unit/test_cost_capture.py` cover the BYOK case, a BYOK
+call that also carries an OpenRouter fee, a non-BYOK call with
+`cost_details` present, a BYOK call without it, and the sum across two
+calls; three of them fail without the change.
+
+Checked live with two trivial calls through the production client: the
+returned and logged costs were USD 0.0005775 (Gemini 4 Hydrogen, 375 prompt
+and 2 completion tokens) and USD 0.000724 (GPT-6.2 Sol), where both would
+have read 0 before.
+
+Not checked: the shape of the usage object for a call that is not BYOK,
+since every call observed on this account was BYOK; nor a BYOK call on
+which OpenRouter also charges a fee in `cost` (the fee test assumes that
+shape). The change only acts when `is_byok` is true.
