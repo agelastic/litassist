@@ -324,7 +324,9 @@ def execute_api_call_with_retry(
             # source - it replaces local price-table estimation - and it is a
             # response field, so it adds no charge. Confirmed live (grok-4.3
             # returned usage.cost); OpenRouter applies this at its layer and does
-            # not forward the extra key to the provider.
+            # not forward the extra key to the provider. Under BYOK usage.cost
+            # excludes the provider's charge; extract_usage_data adds
+            # cost_details.upstream_inference_cost.
             extra_body["usage"] = {"include": True}
 
             resp = client.chat.completions.create(

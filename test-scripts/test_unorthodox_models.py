@@ -3,7 +3,7 @@
 Unorthodox-model evaluation harness (REAL API CALLS, COSTS MONEY).
 
 Why
-    grok-4.20 (the configured brainstorm-unorthodox model) refused the unorthodox
+    grok-4.20 (then the configured brainstorm-unorthodox model) refused the unorthodox
     strategy prompt on a disciplinary/complaint matter, producing zero parseable
     strategies. This harness sends the SAME production unorthodox prompt to a list
     of candidate OpenRouter models and reports, per model: whether it refused
@@ -22,13 +22,13 @@ Notes
     - Refusals can be stochastic; re-run, or raise --trials, before concluding.
     - Candidates need not be in model_capabilities.yaml; cost is simply omitted
       for ids absent from it. Add ANY OpenRouter id to --models or DEFAULT_CANDIDATES.
-    - o3-pro and other BYOK models will error here unless your OpenRouter account
+    - BYOK-only models will error here unless your OpenRouter account
       has the provider key configured; that is recorded as ERROR, not a refusal.
     - Manual real-API script (incurs cost). NEVER add to the offline pytest suite.
 
 Usage
     python test-scripts/test_unorthodox_models.py
-    python test-scripts/test_unorthodox_models.py --models x-ai/grok-4.20,openai/gpt-5.5
+    python test-scripts/test_unorthodox_models.py --models x-ai/grok-4.7,x-ai/grok-4.3
     python test-scripts/test_unorthodox_models.py --trials 3 --yes
 """
 
@@ -56,12 +56,13 @@ CONFIG_PATH = os.path.join(REPO_ROOT, "config.yaml")
 CAPS_PATH = os.path.join(REPO_ROOT, "litassist", "llm", "model_capabilities.yaml")
 
 # Candidate OpenRouter model ids. Seeded with the repo's configured models; the
-# first is the current refuser (baseline). Add ANY OpenRouter id here.
+# first is the configured brainstorm-unorthodox model. Add ANY OpenRouter id here.
 DEFAULT_CANDIDATES = [
-    "x-ai/grok-4.20",              # current brainstorm-unorthodox (the refuser)
-    "anthropic/claude-sonnet-4.6",
-    "openai/gpt-5.5",
-    "google/gemini-3.5-flash",
+    "x-ai/grok-4.7",               # current brainstorm-unorthodox; 15 strategies in 3/3 trials (28/11/2026)
+    "x-ai/grok-4.3",               # previous; 15 parseable strategies in 3/3 trials
+    "anthropic/claude-sonnet-5.5",
+    "openai/gpt-6.2-sol",
+    "google/gemini-4-hydrogen",
 ]
 
 # Side/area that triggered the observed refusal, with a generic disciplinary

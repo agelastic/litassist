@@ -1,29 +1,29 @@
 ---
 cases:
   draft_harper:
-    aglc_format: 84
+    aglc_format: 79
     australian_english: 100
-    citation_grounding: 70
-    faithfulness: 72
-    overall: 82
+    citation_grounding: 43
+    faithfulness: 23
+    overall: 61
   extractfacts_harper:
-    aglc_format: 86
-    australian_english: 100
-    citation_grounding: 45
-    faithfulness: 72
-    overall: 77
-    structure: 84
+    aglc_format: 80
+    australian_english: 95
+    citation_grounding: 26
+    faithfulness: 18
+    overall: 61
+    structure: 85
   lookup_harper:
-    aglc_format: 62
+    aglc_format: 72
     australian_english: 92
     citation_grounding: 0
-    faithfulness: 45
-    overall: 57
-    structure: 84
+    faithfulness: 28
+    overall: 56
+    structure: 88
   strategy_harper:
-    aglc_format: 76
+    aglc_format: 74
     australian_english: 100
-    citation_grounding: 33
-    faithfulness: 84
-    overall: 73
+    citation_grounding: 24
+    faithfulness: 63
+    overall: 65
 tolerance: 8

@@ -1,17 +1,15 @@
 # LitAssist Model Configuration Guide
 
-Last updated: 03/06/2026
+Last updated: 04/12/2026
 **Status**: Technical Reference - See `LLM_MODEL_STRATEGY.md` for strategy overview
 
 ## Overview
 
 This document provides **detailed technical configuration** for LitAssist's LLM models. For strategy overview, see `LLM_MODEL_STRATEGY.md`.
 
-LitAssist uses task-based model selection, matching each command to the model best suited for its job. Six model families serve distinct roles across 28 command configurations. The source of truth is `litassist/llm/model_configs.yaml`; this document explains that file.
+LitAssist uses task-based model selection: each command configuration names its own model. Five models serve 32 command configurations. The source of truth is `litassist/llm/model_configs.yaml`; this document explains that file.
 
 All models are accessed through OpenRouter as the primary routing service.
-o3-pro requires provider-key setup through OpenRouter integrations. GPT-5.5
-currently runs as a standard OpenRouter model.
 
 **Related Documentation:**
 - **LLM_MODEL_STRATEGY.md** - Strategic overview, improvements, future opportunities
@@ -24,29 +22,24 @@ currently runs as a standard OpenRouter model.
 
 #### Active Models
 
-**Claude Sonnet 4.6** (12 configurations)
-- Legal reasoning, extraction, digest, caseplan, light verification, CoVe stages
-- 1M context, $3/$15 per M tokens
+**Claude Sonnet 5.5** (12 configurations)
+- extractfacts, brainstorm-orthodox, digest-summary, digest-issues, verify-reasoning, caseplan-assessment, cove, cove-questions, cove-verify, cove-final, faithfulness-claims, faithfulness-addendum
+- 1M context, $2/$10 per M tokens
 
-**OpenAI o3-pro** (5 commands)
-- draft, counselnotes, barbrief, strategy-analysis, brainstorm-analysis
-- Extended thinking with structured reasoning traces
+**Claude Opus 5.5** (4 configurations)
+- strategy, draft, verify-soundness, caseplan
 
-**Claude Opus 4.7** (2 configurations)
-- strategy, verify-soundness
-- Deep strategic and soundness analysis
+**GPT-6.2 Sol** (11 configurations)
+- brainstorm-analysis, counselnotes, barbrief, verification, verification-heavy, verify-reasoning-heavy, verify-soundness-heavy, judge-eval, cove-answers, cove-answers-heavy, faithfulness-align
+- Standard and heavy verification, plus barbrief, counselnotes and brainstorm analysis; heavy variants use higher reasoning effort (`max`, sent as `xhigh`)
 
-**GPT-5.5** (6 configurations)
-- verification, verification-heavy, verify-soundness-heavy, verify-reasoning-heavy, cove-answers, cove-answers-heavy
-- Standard and heavy verification; heavy variants use higher reasoning effort
-
-**Grok 4.20** (1 command)
+**Grok 4.7** (1 configuration)
 - brainstorm-unorthodox
-- High temperature with auto-verification
+- High temperature (0.8), sent to the model
 
-**Gemini 3.5 Flash** (1 command)
-- lookup
-- Fast synthesis over fetched legal research sources
+**Gemini 4 Hydrogen** (4 configurations)
+- updatefacts, lookup, lookup-irac, lookup-broad
+- Synthesis over fetched legal research sources; merging material into case facts
 
 #### Historical Notes
 - November 2025 added `--heavy` variants for verify-soundness and verify-reasoning.
@@ -55,89 +48,84 @@ currently runs as a standard OpenRouter model.
 
 | Command | Model | Purpose | Key Parameters |
 |---------|-------|---------|----------------|
-| **lookup** | `google/gemini-3.5-flash` | Rapid case law research synthesis | temperature: 0.2, top_p: 0.4, thinking_effort: low |
-| **digest-summary** | `anthropic/claude-sonnet-4.6` | Document summarization | temperature: 0.2, top_p: 0.3, thinking_effort: medium |
-| **digest-issues** | `anthropic/claude-sonnet-4.6` | Issue identification | temperature: 0.5, top_p: 0.8, thinking_effort: high |
-| **caseplan** | `anthropic/claude-opus-4.7` | Workflow planning | temperature: 0.7, top_p: 0.95† |
-| **caseplan-assessment** | `anthropic/claude-sonnet-4.6` | Budget assessment | temperature: 0.7, top_p: 0.95 |
-| **extractfacts** | `anthropic/claude-sonnet-4.6` | Structured fact extraction | temperature: 0, top_p: 0.15, thinking_effort: high |
-| **brainstorm-orthodox** | `anthropic/claude-sonnet-4.6` | Conservative legal strategies | temperature: 0.7, top_p: 0.95, thinking_effort: medium |
-| **brainstorm-unorthodox** | `x-ai/grok-4.20` | Creative strategy generation | temperature: 0.8, top_p: 0.95, min_p: 0.05 |
-| **brainstorm-analysis** | `openai/o3-pro` | Strategy analysis & ranking | temperature: 0.7, top_p: 0.9, thinking_effort: high* |
-| **strategy** | `anthropic/claude-opus-4.7` | Legal strategy planning | temperature: 0.7, top_p: 0.95, thinking_effort: max† |
-| **strategy-analysis** | `openai/o3-pro` | Strategy assessment | temperature: 0.7, top_p: 0.95, thinking_effort: max* |
-| **draft** | `openai/o3-pro` | Legal document drafting | temperature: 0.7, top_p: 0.95, thinking_effort: high, verbosity: high* |
-| **counselnotes** | `openai/o3-pro` | Strategic advocate analysis | temperature: 0.7, top_p: 0.95, thinking_effort: high* |
-| **barbrief** | `openai/o3-pro` | Comprehensive briefs | temperature: 0.7, top_p: 0.95, thinking_effort: high, verbosity: high* |
-| **verification** | `openai/gpt-5.5` | Standard verification | temperature: 0.2, top_p: 0.3, thinking_effort: medium |
-| **verification-heavy** | `openai/gpt-5.5` | Critical verification | temperature: 0.2, top_p: 0.3, thinking_effort: max |
-| **verify-soundness** | `anthropic/claude-opus-4.7` | Soundness checking | temperature: 0.2, top_p: 0.3, thinking_effort: high† |
-| **verify-soundness-heavy** | `openai/gpt-5.5` | Critical soundness checking | temperature: 0.2, top_p: 0.3, thinking_effort: max |
-| **verify-reasoning** | `anthropic/claude-sonnet-4.6` | Reasoning extraction | temperature: 0.2, top_p: 0.3, thinking_effort: high |
-| **verify-reasoning-heavy** | `openai/gpt-5.5` | Critical reasoning check | temperature: 0.2, top_p: 0.3, thinking_effort: max |
-| **cove** (stages) | `anthropic/claude-sonnet-4.6` | Chain of Verification | Various parameters per stage |
-| **cove-questions** | `anthropic/claude-sonnet-4.6` | CoVe question generation | temperature: 0.6, top_p: 0.95, thinking_effort: low |
-| **cove-answers** | `openai/gpt-5.5` | CoVe independent answers | temperature: 0.5, top_p: 0.8, thinking_effort: high |
-| **cove-answers-heavy** | `openai/gpt-5.5` | CoVe answers (heavy) | temperature: 0.5, top_p: 0.8, thinking_effort: max |
-| **cove-verify** | `anthropic/claude-sonnet-4.6` | CoVe inconsistency check | temperature: 0.2, top_p: 0.3, thinking_effort: high |
-| **cove-final** | `anthropic/claude-sonnet-4.6` | CoVe final validation | temperature: 0.2, top_p: 0.4, thinking_effort: medium |
+| **lookup** | `google/gemini-4-hydrogen` | Rapid case law research synthesis | temperature: 0.2, top_p: 0.4, thinking_effort: low, verbosity: low |
+| **lookup-irac** | `google/gemini-4-hydrogen` | Lookup, IRAC mode | temperature: 0, top_p: 0.1, thinking_effort: low, verbosity: low |
+| **lookup-broad** | `google/gemini-4-hydrogen` | Lookup, broad mode | temperature: 0.4, top_p: 0.8, thinking_effort: low, verbosity: low |
+| **updatefacts** | `google/gemini-4-hydrogen` | Merge condensed material into case facts | temperature: 0.2, top_p: 0.3, thinking_effort: low |
+| **digest-summary** | `anthropic/claude-sonnet-5.5` | Document summarisation | temperature: 0.2, top_p: 0.3, thinking_effort: medium |
+| **digest-issues** | `anthropic/claude-sonnet-5.5` | Issue identification | temperature: 0.5, top_p: 0.8, thinking_effort: high |
+| **caseplan** | `anthropic/claude-opus-5.5` | Workflow planning | temperature: 0.7, top_p: 0.95 (no thinking_effort) |
+| **caseplan-assessment** | `anthropic/claude-sonnet-5.5` | Budget assessment | temperature: 0.7, top_p: 0.95, thinking_effort: low |
+| **extractfacts** | `anthropic/claude-sonnet-5.5` | Structured fact extraction | temperature: 0, top_p: 0.15, thinking_effort: high |
+| **brainstorm-orthodox** | `anthropic/claude-sonnet-5.5` | Conservative legal strategies | temperature: 0.7, top_p: 0.95, thinking_effort: medium |
+| **brainstorm-unorthodox** | `x-ai/grok-4.7` | Creative strategy generation | temperature: 0.8, top_p: 0.95, min_p: 0.05, repetition_penalty: 1.2, thinking_effort: low |
+| **brainstorm-analysis** | `openai/gpt-6.2-sol` | Strategy analysis & ranking | temperature: 0.7, top_p: 0.9, thinking_effort: high |
+| **strategy** | `anthropic/claude-opus-5.5` | Legal strategy planning | temperature: 0.7, top_p: 0.95, thinking_effort: max, verbosity: medium |
+| **draft** | `anthropic/claude-opus-5.5` | Legal document drafting | temperature: 0.7, top_p: 0.95, thinking_effort: high, verbosity: high |
+| **counselnotes** | `openai/gpt-6.2-sol` | Strategic advocate analysis | temperature: 0.7, top_p: 0.95, thinking_effort: high |
+| **barbrief** | `openai/gpt-6.2-sol` | Comprehensive briefs | temperature: 0.7, top_p: 0.95, thinking_effort: high, verbosity: high |
+| **verification** | `openai/gpt-6.2-sol` | Standard verification | temperature: 0.2, top_p: 0.3, thinking_effort: medium |
+| **verification-heavy** | `openai/gpt-6.2-sol` | Critical verification | temperature: 0.2, top_p: 0.3, thinking_effort: max |
+| **verify-soundness** | `anthropic/claude-opus-5.5` | Soundness checking | temperature: 0.2, top_p: 0.3, thinking_effort: high, verbosity: high |
+| **verify-soundness-heavy** | `openai/gpt-6.2-sol` | Critical soundness checking | temperature: 0.2, top_p: 0.3, thinking_effort: max, verbosity: high |
+| **verify-reasoning** | `anthropic/claude-sonnet-5.5` | Reasoning extraction | temperature: 0.2, top_p: 0.3, thinking_effort: high |
+| **verify-reasoning-heavy** | `openai/gpt-6.2-sol` | Critical reasoning check | temperature: 0.2, top_p: 0.3, thinking_effort: max |
+| **judge-eval** | `openai/gpt-6.2-sol` | Offline judge-eval harness scoring | temperature: 0, top_p: 0.1, thinking_effort: max |
+| **cove** | `anthropic/claude-sonnet-5.5` | Chain of Verification | temperature: 0.7, top_p: 0.95, thinking_effort: medium |
+| **cove-questions** | `anthropic/claude-sonnet-5.5` | CoVe question generation | temperature: 0.6, top_p: 0.95, thinking_effort: low |
+| **cove-answers** | `openai/gpt-6.2-sol` | CoVe independent answers | temperature: 0.5, top_p: 0.8, thinking_effort: high |
+| **cove-answers-heavy** | `openai/gpt-6.2-sol` | CoVe answers (heavy) | temperature: 0.5, top_p: 0.8, thinking_effort: max |
+| **cove-verify** | `anthropic/claude-sonnet-5.5` | CoVe inconsistency check | temperature: 0.2, top_p: 0.3, thinking_effort: high |
+| **cove-final** | `anthropic/claude-sonnet-5.5` | CoVe final validation | temperature: 0.2, top_p: 0.4, thinking_effort: medium |
+| **faithfulness-claims** | `anthropic/claude-sonnet-5.5` | Faithfulness check: claim extraction | temperature: 0.2, top_p: 0.3, thinking_effort: low |
+| **faithfulness-align** | `openai/gpt-6.2-sol` | Faithfulness check: grounding claims against sources | temperature: 0.2, top_p: 0.3, thinking_effort: high |
+| **faithfulness-addendum** | `anthropic/claude-sonnet-5.5` | Faithfulness check: corrective addendum | temperature: 0.2, top_p: 0.4, thinking_effort: medium |
 
-*\*o3-pro rows show YAML values; `temperature` and `top_p` are stripped by the dynamic parameter filter before the API call. Effective parameters passed to o3-pro are `max_completion_tokens` and `reasoning_effort` (derived from `thinking_effort` mapping). See "Dynamic Parameter System" below.*
-
-*†Opus 4.7/4.8 rows show YAML values; `temperature`/`top_p`/`top_k` are removed before the API call (Opus 4.7+ returns 400 on non-default sampling). `thinking_effort` uses the extended effort scale -- `xhigh`/`max` pass through (default `xhigh` on 4.7, `high` on 4.8). For other Claude 4.x (sonnet-4.x, older opus), `temperature` and `top_p` are never sent together (Anthropic since 4.1; `top_p` is dropped when both are set).*
+*Key Parameters shows the YAML values; what reaches the API is set per model family (see "Dynamic Parameter System" below). For every Claude and GPT row, `temperature` and `top_p` are recorded intent and are not sent: Claude 5.x ids fall in the `claude_opus_4_8` family and GPT-6.x ids in the `gpt5.5` family, and neither profile allows sampling parameters. Sampling is sent only for the four Gemini rows and the Grok row (which also forwards `min_p` and `repetition_penalty`). `thinking_effort: max` is sent as `xhigh` to Claude 5.x and GPT-6.x. `verbosity` is sent to Claude and GPT where configured and never to Gemini or Grok. `caseplan` sets no `thinking_effort` and runs at the provider default (`high`). For Claude 4.x ids in the `claude4_sampling` family (older Opus 4.x and all Sonnet 4.x; none configured), `temperature` and `top_p` are never sent together (`top_p` is dropped when both are set).*
 
 ### Model Capabilities & Restrictions
 
-#### Claude Sonnet 4.6 (September 2025)
-- **Model ID**: `anthropic/claude-sonnet-4.6`
-- **Purpose**: State-of-the-art legal reasoning and analysis
-- **Key Features**:
-  - Explicitly "state of the art on complex litigation tasks"
-  - Extended thinking mode via `thinking_effort` parameter
-  - Superior legal domain knowledge per expert validation
-  - 80% cost reduction vs Claude Opus 4.7 ($3/$15 vs $15/$75)
-- **Strengths**: Multi-step legal reasoning, massive legal record parsing, coherent long-form analysis
-- **Use Cases**: Fact extraction, issue identification, light verification, CoVe scaffolding, workflow planning
-- **Parameters**: Supports temperature, top_p, thinking_effort (low/medium/high/max)
-- **BYOK**: Not required on OpenRouter
+Context window, maximum output and price are OpenRouter catalogue figures; prices are USD per million tokens, input / output. Reasoning is mandatory on all five models: it cannot be switched off, and `low` is the lowest effort tier that takes effect. The YAML keeps `temperature` and `top_p` on the Claude and GPT keys as recorded intent although they are not sent; do not remove them (see the header of `model_configs.yaml`).
 
-#### GPT-5.5 (August 2025)
-- **Model ID**: `openai/gpt-5.5`
-- **Purpose**: Critical verification with industry-leading accuracy
-- **Key Features**:
-  - GPT-5.5: <1% hallucination rate, enhanced reasoning
-  - 6x fewer factual errors than previous models
-  - 80% fewer hallucinations than o3 with thinking mode
-- **Strengths**: Factual accuracy, verification, soundness checking
-- **Use Cases**: Standard and heavy verification, CoVe answers, heavy soundness and reasoning stages
-- **Parameters**: Standard OpenAI parameters (temperature, top_p, max_tokens)
-- **BYOK**: Not required on OpenRouter
+#### Claude Opus 5.5
+- **Model ID**: `anthropic/claude-opus-5.5` (4 keys; family `claude_opus_4_8`)
+- **Context / max output**: 1,000,000 / 128,000 tokens
+- **Price**: $4 / $20
+- **Reasoning**: mandatory; default effort `high`; `max` is sent as `xhigh`
+- **Sampling**: `temperature` and `top_p` not accepted and not sent
+- **Verbosity**: sent where configured (`strategy`, `draft`, `verify-soundness`)
 
-#### OpenAI o3 & o3-pro
-- **o3-pro**:
-  - **Purpose**: Extended comprehensive document generation
-  - **Used by**: draft, barbrief, counselnotes, brainstorm-analysis, strategy-analysis
-- **Effective API Parameters** (what the API actually receives):
-  - `max_completion_tokens` (NOT `max_tokens`)
-  - `reasoning_effort` (low, medium, high — derived from `thinking_effort` mapping)
-- **API Restrictions**:
-  - NO temperature, top_p, or penalty parameters accepted
-  - Requires BYOK setup through OpenRouter
-- **YAML vs API note**: The `model_configs.yaml` entries for o3-pro commands include `temperature` and `top_p` values. These are present in the YAML but are silently removed by the dynamic parameter filter (`litassist/llm/`) before the API call is made. Only `max_completion_tokens` and `reasoning_effort` reach the API. Do not remove them from the YAML — they serve as documentation of intent and have no runtime effect.
+#### Claude Sonnet 5.5
+- **Model ID**: `anthropic/claude-sonnet-5.5` (12 keys; family `claude_opus_4_8`)
+- **Context / max output**: 1,000,000 / 128,000 tokens
+- **Price**: $2 / $10
+- **Reasoning**: mandatory; default effort `high`; `max` is sent as `xhigh`
+- **Sampling**: `temperature` and `top_p` not accepted and not sent
+- **Verbosity**: sent where configured (no Sonnet key sets it)
 
-#### Grok 4.20 (July 2025)
-- **Model ID**: `x-ai/grok-4.20`
-- **Purpose**: Creative legal strategy generation
-- **Strengths**: Innovative thinking, unorthodox approaches, real-time search
-- **Note**: Auto-verification enabled due to higher hallucination tendency
-- **Parameters**: Supports temperature, top_p (use high values for creativity)
+#### GPT-6.2 Sol
+- **Model ID**: `openai/gpt-6.2-sol` (11 keys; family `gpt5.5`)
+- **Context / max output**: 1,050,000 / 128,000 tokens
+- **Price**: $2 / $10
+- **Reasoning**: mandatory; default effort `medium`; `max` is sent as `xhigh`
+- **Sampling**: `temperature` and `top_p` not accepted and not sent
+- **Verbosity**: sent where configured (`barbrief`, `verify-soundness-heavy`)
 
-#### Gemini 3.5 Flash (2025)
-- **Model ID**: `google/gemini-3.5-flash`
-- **Purpose**: Fast, accurate case law research with massive context
-- **Strengths**: 1M token context window, web-aware, comprehensive analysis
-- **Use Cases**: Legal research with real-time verification, large document processing
-- **Parameters**: Supports temperature, top_p, max_tokens
+#### Gemini 4 Hydrogen
+- **Model ID**: `google/gemini-4-hydrogen` (4 keys; family `google`)
+- **Context / max output**: 1,048,576 / 943,718 tokens
+- **Price**: $1.50 / $7.50
+- **Reasoning**: mandatory; default effort `medium`; `max` is sent as `high`
+- **Sampling**: `temperature` and `top_p` accepted and sent
+- **Verbosity**: never sent (the lookup keys set `low`; it is dropped for the `google` family)
+
+#### Grok 4.7
+- **Model ID**: `x-ai/grok-4.7` (1 key; family `xai`)
+- **Context / max output**: 500,000 / 450,000 tokens
+- **Price**: $2 / $6
+- **Reasoning**: mandatory; default effort `high` (`brainstorm-unorthodox` sets `low`); `max` is sent as `high`
+- **Sampling**: `temperature` and `top_p` accepted and sent; `min_p` and `repetition_penalty` are forwarded as OpenRouter parameters
+- **Verbosity**: never sent
 
 ## Configuration Management
 
@@ -146,163 +134,57 @@ currently runs as a standard OpenRouter model.
 All model configurations are centralized in `litassist/llm/model_configs.yaml` and loaded through `litassist/llm/factory.py`.
 
 ```yaml
-# Canonical source: litassist/llm/model_configs.yaml
-# Note: temperature/top_p in o3-pro entries are stripped by the dynamic parameter filter.
+# Canonical source: litassist/llm/model_configs.yaml (excerpt: one key per model; 32 keys in the file)
+# Note: temperature/top_p on Claude and GPT keys are recorded intent and are not sent.
 
-# Tier 3: Legal Reasoning - Claude Sonnet 4.6
 extractfacts:
-  model: "anthropic/claude-sonnet-4.6"
+  model: "anthropic/claude-sonnet-5.5"
   temperature: 0
   top_p: 0.15
   thinking_effort: "high"
   enforce_citations: true
+  disable_tools: true
 
-strategy:
-  model: "anthropic/claude-opus-4.7"
-  temperature: 0.7
-  top_p: 0.95
-  thinking_effort: "max"
-
-brainstorm-orthodox:
-  model: "anthropic/claude-sonnet-4.6"
-  temperature: 0.7
-  top_p: 0.95
-  thinking_effort: "medium"
-
-digest-summary:
-  model: "anthropic/claude-sonnet-4.6"
-  temperature: 0.2
-  top_p: 0.3
-  thinking_effort: "medium"
-
-digest-issues:
-  model: "anthropic/claude-sonnet-4.6"
-  temperature: 0.5
-  top_p: 0.8
-  thinking_effort: "high"
-
-# Tier 1: Critical Verification - GPT-5.5 (<1% hallucination)
-verification-heavy:
-  model: "openai/gpt-5.5"
-  temperature: 0.2
-  top_p: 0.3
-  thinking_effort: "max"
-
-verify-soundness:
-  model: "anthropic/claude-opus-4.7"
-  temperature: 0.2
-  top_p: 0.3
-  thinking_effort: "high"
-
-verify-soundness-heavy:
-  model: "openai/gpt-5.5"
-  temperature: 0.2
-  top_p: 0.3
-  thinking_effort: "max"
-
-verify-reasoning:
-  model: "anthropic/claude-sonnet-4.6"
-  temperature: 0.2
-  top_p: 0.3
-  thinking_effort: "high"
-
-verify-reasoning-heavy:
-  model: "openai/gpt-5.5"
-  temperature: 0.2
-  top_p: 0.3
-  thinking_effort: "max"
-
-# Tier 2: Fast Verification - GPT-5.5
-verification:
-  model: "openai/gpt-5.5"
-  temperature: 0.2
-  top_p: 0.3
-  thinking_effort: "medium"
-
-# Advanced Reasoning - o3-pro (temperature/top_p stripped by param filter)
 draft:
-  model: "openai/o3-pro"
+  model: "anthropic/claude-opus-5.5"
   temperature: 0.7
   top_p: 0.95
   thinking_effort: "high"
   verbosity: "high"
+  disable_tools: true
 
-counselnotes:
-  model: "openai/o3-pro"
-  temperature: 0.7
-  top_p: 0.95
-  thinking_effort: "high"
-
-barbrief:
-  model: "openai/o3-pro"
-  temperature: 0.7
-  top_p: 0.95
-  thinking_effort: "high"
-  verbosity: "high"
-
-brainstorm-analysis:
-  model: "openai/o3-pro"
-  temperature: 0.7
-  top_p: 0.9
-  thinking_effort: "high"
-
-strategy-analysis:
-  model: "openai/o3-pro"
-  temperature: 0.7
-  top_p: 0.95
+verification-heavy:
+  model: "openai/gpt-6.2-sol"
+  temperature: 0.2
+  top_p: 0.3
   thinking_effort: "max"
+  enforce_citations: false
+  disable_tools: true
 
-# Research synthesis - Gemini 3.5 Flash
 lookup:
-  model: "google/gemini-3.5-flash"
+  model: "google/gemini-4-hydrogen"
   temperature: 0.2
   top_p: 0.4
   thinking_effort: "low"
+  verbosity: "low"
+  enforce_citations: false
+  disable_tools: true
 
-# Creative Ideation - Grok 4.20
 brainstorm-unorthodox:
-  model: "x-ai/grok-4.20"
+  model: "x-ai/grok-4.7"
   temperature: 0.8
   top_p: 0.95
   min_p: 0.05
-
-# CoVe stages
-cove-questions:
-  model: "anthropic/claude-sonnet-4.6"
-  temperature: 0.6
-  top_p: 0.95
+  repetition_penalty: 1.2
   thinking_effort: "low"
-
-cove-answers:
-  model: "openai/gpt-5.5"
-  temperature: 0.5
-  top_p: 0.8
-  thinking_effort: "high"
-
-cove-answers-heavy:
-  model: "openai/gpt-5.5"
-  temperature: 0.5
-  top_p: 0.8
-  thinking_effort: "max"
-
-cove-verify:
-  model: "anthropic/claude-sonnet-4.6"
-  temperature: 0.2
-  top_p: 0.3
-  thinking_effort: "high"
-
-cove-final:
-  model: "anthropic/claude-sonnet-4.6"
-  temperature: 0.2
-  top_p: 0.4
-  thinking_effort: "medium"
+  enforce_citations: false
+  disable_tools: true
 ```
 
 ### OpenRouter Configuration
 
 **Primary Routing**: All models route through OpenRouter
 - Centralized API management
-- OpenAI BYOK integration required in OpenRouter for o3-pro
 - Access to premium models
 - Enhanced rate limits and capabilities
 
@@ -313,10 +195,17 @@ openrouter:
   api_key: "your-openrouter-api-key"
 ```
 
-For BYOK access to specific provider models such as `openai/o3-pro`, add the
-provider key in the OpenRouter integrations dashboard:
-https://openrouter.ai/settings/integrations. This project carries no direct
-OpenAI key.
+For BYOK (your own provider keys), add the provider key in the OpenRouter
+integrations dashboard: https://openrouter.ai/settings/integrations. This
+project carries no direct OpenAI key. OpenRouter's generation records for the
+live checks of 28/11/2026 show every call ran on the account's own provider
+keys for Anthropic, OpenAI, Google and xAI. Whether any current model requires
+BYOK is not known.
+
+Under BYOK, OpenRouter returns `usage.cost` = 0 (or only its own BYOK fee) and
+reports the provider's charge as `cost_details.upstream_inference_cost`;
+LitAssist adds the two, so the logged cost includes the provider's charge as
+OpenRouter reports it.
 
 ## Retry Logic Configuration
 
@@ -338,42 +227,46 @@ The retry logic is implemented in `litassist/llm/` package using the `tenacity` 
 
 ### Task-Based Model Selection
 
-Each command is assigned the model best suited to its task. Selection criteria are
-accuracy requirements, reasoning depth, cost, and context window needs.
+Each command configuration names its own model. The November 2026 models were
+chosen as the newest release in each vendor line at a chosen tier, from OpenRouter catalogue
+metadata (release date, tier description, supported parameters, price); no
+quality evaluation was run (see `UPDATES.md` section 4.2).
 
 See `LLM_MODEL_STRATEGY.md` for the full strategy description and model groupings.
 
 ### Task-Optimized Selection
 
-1. **Factual Tasks** (temperature: 0)
-   - Extraction, summaries, verification
-   - Models: Claude Sonnet 4.6, GPT-5.5
+Temperatures below are the YAML values. They are sent only to Gemini and Grok;
+for Claude and GPT keys they are recorded intent.
 
-2. **Analytical Tasks** (temperature: 0.2-0.5)
-   - Strategy analysis, issue identification
-   - Models: Claude Sonnet 4.6 (extended thinking mode)
+1. **Factual Tasks** (temperature: 0-0.2)
+   - Extraction, summaries, verification, lookup
+   - Models: Claude Sonnet 5.5, GPT-6.2 Sol, Gemini 4 Hydrogen
 
-3. **Creative Tasks** (temperature: 0.8-0.9)
-   - Brainstorming, unorthodox strategies
-   - Models: Grok 4.20
+2. **Analytical Tasks** (temperature: 0.5-0.7)
+   - Strategy, strategy analysis, issue identification
+   - Models: Claude Opus 5.5 (`strategy`), GPT-6.2 Sol (`brainstorm-analysis`), Claude Sonnet 5.5 (`digest-issues`)
+
+3. **Creative Tasks** (temperature: 0.8)
+   - Unorthodox strategies
+   - Models: Grok 4.7
 
 4. **Verification Tasks** (temperature: 0-0.2)
-   - Critical: GPT-5.5 (<1% hallucination)
-   - Standard: GPT-5.5 (<1% hallucination)
-   - Light: Claude Sonnet 4.6 (spelling/terminology)
+   - Heavy: GPT-6.2 Sol (`thinking_effort: max`, sent as `xhigh`)
+   - Standard: GPT-6.2 Sol (`verification`), Claude Opus 5.5 (`verify-soundness`), Claude Sonnet 5.5 (`verify-reasoning`)
 
 ### Cost-Performance Balance
 
-- Sonnet 4.6 handles 12 configurations at $3/$15 (80% cheaper than GPT-5.5)
-- GPT-5 family for verification only where low hallucination rates justify premium cost
-- o3-pro for technical drafting where extended reasoning matters
-- Net result: 40-50% overall cost reduction vs single-model approach
+- Sonnet 5.5 and GPT-6.2 Sol share the same listed price and carry 23 of the 32 configurations
+- Opus 5.5, the highest listed price, is used for `draft`, `strategy`, `caseplan` and `verify-soundness`
+- Per-call cost also depends on reasoning tokens; reasoning is mandatory on all five models
+- The logged cost includes the provider's charge under BYOK (see "OpenRouter Configuration")
 
-**Model Cost Tiers:**
-- **Premium**: GPT-5.5, o3-pro (critical tasks only)
-- **Moderate**: Claude Opus 4.7, Gemini 3.5 Flash (specialized performance)
-- **Efficient**: Claude Sonnet 4.6 (best value for legal work)
-- **Creative**: Grok 4.20 (specialized ideation)
+**Model Cost Tiers** (listed price, USD per million tokens, input / output):
+- Claude Opus 5.5: $4 / $20
+- Claude Sonnet 5.5, GPT-6.2 Sol: $2 / $10
+- Grok 4.7: $2 / $6
+- Gemini 4 Hydrogen: $1.50 / $7.50
 
 ## Output Control Parameters
 
@@ -383,29 +276,28 @@ See `LLM_MODEL_STRATEGY.md` for the full strategy description and model grouping
 
 #### 1. thinking_effort (Reasoning Budget)
 **Purpose**: Controls how much computational effort the model spends reasoning BEFORE generating output
-**Applies to**: Claude models (Anthropic family)
+**Applies to**: Claude, GPT-5/6 and o-series, Gemini and Grok families, sent as OpenRouter's `reasoning` object; families with no effort mapping (for example `openai_standard` and `default`) get none
 **NOT an output limit**: Does not restrict response length
-**Values**: `"low"`, `"medium"`, `"high"`, `"max"`
+**Values**: `"none"`, `"minimal"`, `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"`
 
-**Token Budget Mapping** (internal reasoning tokens, NOT output):
-- `"minimal"` / `"low"`: 1,024 reasoning tokens
-- `"medium"`: 8,192 reasoning tokens
-- `"high"`: 16,384 reasoning tokens
-- `"max"`: 32,000 reasoning tokens
+**Effort Mapping** (an effort tier is sent, not a token budget; see `convert_thinking_effort()` in `litassist/llm/parameter_handler.py`):
+- `"low"`, `"medium"`, `"high"`: sent as given
+- `"xhigh"` / `"max"`: sent as `xhigh` for Claude 5.x and GPT-6.x; as `high` for Gemini and Grok
+- `"minimal"`: sent as `low` (except GPT-5 and o4 ids, neither configured)
+- `"none"`: nothing sent; the model uses its default effort
+
+Reasoning is mandatory on all five configured models, so it cannot be switched off; `low` is the lowest tier that takes effect. `caseplan` sets no `thinking_effort` and runs at the provider default (`high`).
 
 **Example**:
-```python
-"strategy": {
-    "model": "anthropic/claude-sonnet-4.6",
-    "thinking_effort": "max",  # Uses 32K tokens for internal reasoning
-    # NO output length restriction - can generate as much as needed
-}
+```yaml
+strategy:
+  model: "anthropic/claude-opus-5.5"
+  thinking_effort: "max"  # Sent as reasoning effort xhigh
+  # NO output length restriction - can generate as much as needed
 ```
 
 #### 2. reasoning_effort (o-series Models)
-**Purpose**: Controls reasoning depth for OpenAI o1/o3 models
-**Applies to**: OpenAI reasoning models (o1, o3, o1-pro, o3-pro)
-**Values**: `"low"`, `"medium"`, `"high"`
+**Not sent by LitAssist.** OpenAI reasoning models (o1, o3, o4 and their -pro variants; the `openai_reasoning` family) take `thinking_effort` like the other families, sent as `reasoning.effort` (`low`, `medium`, `high`; `xhigh` and `max` sent as `high`). A `reasoning_effort` key in the YAML is removed when `thinking_effort` is set and is otherwise dropped by the parameter filter. No o-series model is configured.
 **NOT related to output length**
 
 #### 3. max_tokens / max_completion_tokens (Output Length)
@@ -413,20 +305,18 @@ See `LLM_MODEL_STRATEGY.md` for the full strategy description and model grouping
 **Applies to**: All models (parameter name varies by model family)
 **Use cases**: Cost-sensitive commands that need brief responses
 
-**Example**:
-```python
+**Example** (hypothetical: no current key sets an output limit):
+```yaml
 # Brief response for cost control
-"lookup": {
-    "model": "anthropic/claude-sonnet-4.6",
-    "max_tokens": 4096,  # Explicit output limit
-}
+lookup:
+  model: "google/gemini-4-hydrogen"
+  max_tokens: 4096  # Explicit output limit
 
-# Comprehensive analysis - NO limit
-"barbrief": {
-    "model": "openai/o3-pro",
-    "max_completion_tokens": 32768,  # Large limit for comprehensive briefs
-    "reasoning_effort": "high",  # Deep reasoning
-}
+# Large limit for comprehensive briefs
+barbrief:
+  model: "openai/gpt-6.2-sol"
+  max_tokens: 32768  # Sent as max_completion_tokens for the gpt5.5 family
+  thinking_effort: "high"
 ```
 
 ### November 2025 Update: Output Limits Removed
@@ -448,7 +338,7 @@ See `LLM_MODEL_STRATEGY.md` for the full strategy description and model grouping
 
 ## Dynamic Parameter System
 
-LitAssist uses a dynamic, pattern-based parameter filtering system that automatically handles different model capabilities without hardcoding specific model names.
+LitAssist uses a pattern-based parameter filtering system: each model id is matched against regex patterns to pick a model family, and each family has its own parameter profile. Some patterns name specific releases (for example Opus 4.8), and an id that no specific pattern recognises falls to a generic family.
 
 ### How It Works
 
@@ -461,28 +351,38 @@ LitAssist uses a dynamic, pattern-based parameter filtering system that automati
 
 ```python
 MODEL_PATTERNS = {
-    "openai_reasoning": r"openai/o\d+",     # o1, o3, o1-pro, o3-pro, future o5, etc.
-    "gpt5.5": r"openai/gpt-5\.5",          # active GPT-5.5 family
-    "gpt5.1": r"openai/gpt-5\.1",          # legacy GPT-5.1 family
-    "gpt5-pro": r"openai/gpt-5-pro$",      # legacy GPT-5 Pro family
-    "gpt5": r"openai/gpt-5$",               # GPT-5 base model
-    "anthropic": r"anthropic/claude",       # All Claude models
-    "google": r"google/(gemini|palm|bard)", # Google models
-    "xai": r"x-ai/grok",                    # xAI Grok models
-    # ... more patterns
+    "openai_reasoning": r"openai/o\d+",                            # o1, o3, o4 and -pro variants
+    "gpt5.5": r"openai/gpt-(5\.[5-9]|6)",                          # GPT-5.5, 5.6+ and 6.x (GPT-6.2 Sol)
+    "gpt5.1": r"openai/gpt-5\.1",
+    "gpt5-pro": r"openai/gpt-5-pro$",
+    "gpt5": r"openai/gpt-5$",
+    "claude_opus_4_8": r"anthropic/claude-(opus-4\.8$|[a-z]+-5)",  # Opus 4.8 and every Claude 5.x
+    "claude_opus_4_7": r"anthropic/claude-opus-4\.7$",
+    "claude4_sampling": r"anthropic/claude-(opus-4|sonnet-4)(\.\d+)?",  # other Claude 4.x
+    "anthropic": r"anthropic/claude",                               # any other Claude id
+    "google": r"google/(gemini|palm|bard)",                         # Gemini 4 Hydrogen
+    "openai_standard": r"openai/(gpt|chatgpt)",
+    "xai": r"x-ai/grok",                                            # Grok 4.7
+    "meta": r"meta/(llama|codellama)",
+    "mistral": r"mistral/",
+    "cohere": r"cohere/",
+    "moonshotai": r"moonshotai/",
 }
 ```
 
+Patterns are tried in order with `re.match` and the first match wins. Family names were not renamed when the `gpt5.5` and `claude_opus_4_8` patterns were widened, so `gpt5.5` also means GPT-5.6+ and 6.x, and `claude_opus_4_8` also means Claude 5.x (both Opus 5.5 and Sonnet 5.5).
+
 ### Adding New Models
 
-To add a new model, simply:
+To add a new model:
 
-1. **Update the model name in COMMAND_CONFIGS**:
-```python
-"new_command": "provider/new-model-name"
+1. **Update the `model:` value in `litassist/llm/model_configs.yaml`** (only add parameters; do not remove existing ones):
+```yaml
+new-command:
+  model: "provider/new-model-name"
 ```
 
-2. **If it's a new provider**, add a pattern and profile:
+2. **Check which family the id falls into.** If it is a new provider, or its accepted parameters differ from the family it matches, add a pattern and profile (and, if it takes reasoning effort, an effort mapping in `convert_thinking_effort()` in `litassist/llm/parameter_handler.py`):
 ```python
 # Add to MODEL_PATTERNS
 "new_provider": r"new-provider/",
@@ -495,30 +395,35 @@ To add a new model, simply:
 }
 ```
 
-3. **That's it!** The system automatically handles parameter filtering
+3. **Run `litassist refresh` and pytest** (see the header of `model_configs.yaml`). Filtering is not automatic for a new model: check it against its OpenRouter page before assuming the family profile is correct (see the REMINDER in `litassist/llm/model_profiles.py`).
 
 ### Examples
 
 **Changing to a future model**:
-```python
-# Just change this:
-"strategy": "openai/o3-pro"
-# To this:
-"strategy": "openai/o5-pro"  # Works automatically!
+```yaml
+# Changing this:
+strategy:
+  model: "anthropic/claude-opus-5.5"
+# To a hypothetical later id:
+strategy:
+  model: "anthropic/claude-opus-6"  # Matches no Claude 4.x/5.x pattern, so it falls to
+                                    # the generic "anthropic" family: temperature and top_p
+                                    # are sent, and max effort is capped at high.
 ```
 
 **Adding a model from a new provider**:
-```python
-# Just use it:
-"digest": "zai/glm-4.7"  # Falls to the "default" profile (safe sampling params)
-                         # until a zai/ pattern is added to MODEL_PATTERNS in
-                         # litassist/llm/model_profiles.py for richer routing.
+```yaml
+# Usable without a code change (still run litassist refresh and pytest):
+digest-summary:
+  model: "zai/glm-4.7"  # Falls to the "default" profile (safe sampling params)
+                        # until a zai/ pattern is added to MODEL_PATTERNS in
+                        # litassist/llm/model_profiles.py for richer routing.
 ```
 
-### Benefits
+### Properties and limits
 
 - **Zero hardcoding**: No `if model == "specific-model"` checks
-- **Future-proof**: New model versions work without code changes
+- **New model versions are not automatic**: an id that matches an existing pattern gets that family's profile whether or not it fits, and an id that no specific pattern recognises falls to a generic family (`anthropic`, `openai_standard` or `default`)
 - **Pattern-based**: All `openai/o*` models are treated as reasoning models
 - **Maintainable**: All parameter logic in one place
 
@@ -530,13 +435,13 @@ To add a new model, simply:
 - Ensure API keys are configured
 
 ### Issue: Parameter Restrictions
-- o3-pro: Use max_completion_tokens, not max_tokens
-- o3-pro: No temperature/top_p/penalties allowed
-- Check model-specific restrictions in litassist/llm/parameter_handler.py
+- Claude 5.x and GPT-6.x: no temperature/top_p; the filter drops them, and they stay in the YAML as recorded intent
+- `openai_reasoning` (o-series) and the `gpt5`, `gpt5-pro`, `gpt5.1` and `gpt5.5` families (the last includes GPT-6.x): `max_tokens` is sent as `max_completion_tokens`
+- Check model-specific restrictions in litassist/llm/model_profiles.py and litassist/llm/parameter_handler.py
 
 ### Issue: BYOK Required
 - Ensure `openrouter.api_key` is configured locally
-- Add the OpenAI provider key in OpenRouter integrations for o3-pro
+- Add the provider key in OpenRouter integrations if a provider requires it
 - Check provider-specific requirements
 
 ## Best Practices
@@ -544,7 +449,7 @@ To add a new model, simply:
 1. **Never Change Model Identifiers**: They are exact API endpoints
 2. **Use OpenRouter**: Primary routing for all models
 3. **Respect Restrictions**: Model-specific parameter limitations
-4. **Monitor Costs**: Premium models (o3-pro) for high-value tasks only
+4. **Monitor Costs**: The logged cost is OpenRouter's charge plus, under BYOK, the provider's charge
 5. **Test Thoroughly**: Verify model behavior before production use
 
 ## Verification Optimization (2025 Enhancement)
@@ -580,12 +485,7 @@ Commands implementing verification optimization:
 
 ## Future Considerations
 
-See `LLM_MODEL_STRATEGY.md` → "Future Model Opportunities" for:
-- OpenAI o4 family considerations
-- Claude 4.2 family upgrade paths
-- GPT-5.5 structured output opportunities
-- Gemini 2.5 Flash Thinking cost optimization
-- Runtime configuration recommendations
+See `LLM_MODEL_STRATEGY.md` -> "Future Model Opportunities".
 
 **Additional Technical Considerations:**
 - Regular model version updates as providers release new versions

@@ -30,7 +30,11 @@ including regex patterns for model detection and allowed parameter profiles.
 # refresh` before assuming the default profile is correct.
 MODEL_PATTERNS = {
     "openai_reasoning": r"openai/o\d+",
-    "gpt5.5": r"openai/gpt-5\.5",
+    # gpt5.5 also covers GPT-5.6+ and GPT-6.x: same surface per OpenRouter's
+    # catalogue (reasoning with an xhigh tier, verbosity, no sampling params).
+    # Without this they fall to openai_standard, which drops reasoning and
+    # forwards temperature/top_p.
+    "gpt5.5": r"openai/gpt-(5\.[5-9]|6)",
     "gpt5.1": r"openai/gpt-5\.1",
     "gpt5-pro": r"openai/gpt-5-pro$",
     "gpt5": r"openai/gpt-5$",
@@ -38,8 +42,14 @@ MODEL_PATTERNS = {
     # extended effort scale; matched before the general Claude-4 pattern.
     # End-anchored to the exact model id: 4.7/4.8 match only those releases,
     # never a 4.7x/4.8x sub-version or a "-preview"/":thinking" suffix variant
-    # (there is no such Claude release; add an entry here if one ships).
-    "claude_opus_4_8": r"anthropic/claude-opus-4\.8$",
+    # (add an entry here if one is ever configured; the catalogue's ":batch"
+    # variants of 4.7/4.8 fall through to claude4_sampling and are not handled).
+    # claude_opus_4_8 also covers every Claude 5.x id (opus/sonnet/haiku/fable-5*):
+    # none lists temperature/top_p/top_k in OpenRouter's catalogue and all take
+    # the xhigh effort tier. The 5.x arm is not end-anchored, so an unknown 5.x
+    # variant gets the no-sampling profile rather than the generic `anthropic`
+    # one, which forwards sampling.
+    "claude_opus_4_8": r"anthropic/claude-(opus-4\.8$|[a-z]+-5)",
     "claude_opus_4_7": r"anthropic/claude-opus-4\.7$",
     "claude4_sampling": r"anthropic/claude-(opus-4|sonnet-4)(\.\d+)?",
     "anthropic": r"anthropic/claude",
@@ -148,8 +158,8 @@ PARAMETER_PROFILES = {
         "system_message_support": True,
     },
     "claude_opus_4_8": {
-        # Opus 4.8: adaptive thinking, extended effort scale topping out at xhigh
-        # (OpenRouter's reasoning.effort enum has no "max" tier). Sampling params
+        # Opus 4.8 and Claude 5.x: adaptive thinking, extended effort scale capped
+        # at xhigh here (see convert_thinking_effort for "max"). Sampling params
         # (temperature/top_p/top_k) were removed and return 400 on non-default
         # values, so they are not allowed here.
         "allowed": [

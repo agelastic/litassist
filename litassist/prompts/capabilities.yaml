@@ -273,7 +273,7 @@ capabilities:
     Best Practices:
       - Run after initial setup to verify configuration
       - Run if experiencing unexpected errors
-      - Checks OpenRouter and Google CSE (OpenRouter is the sole LLM gateway; BYOK for models like openai/o3-pro is configured at https://openrouter.ai/settings/integrations)
+      - Checks OpenRouter and Google CSE (OpenRouter is the sole LLM gateway; provider keys (BYOK), if used, are configured at https://openrouter.ai/settings/integrations)
     Integration: Standalone diagnostic tool
     Cost: Minimal (~$0.01 in API test calls)
     Example: litassist test

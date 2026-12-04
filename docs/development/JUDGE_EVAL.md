@@ -1,6 +1,6 @@
 # P-JUDGE offline eval harness
 
-Last updated: 21/06/2026
+Last updated: 04/12/2026
 
 Repeatable, real-API quality scoring of litassist outputs against a rubric,
 so prompt/model changes are measured rather than guessed. This is ROADMAP
@@ -113,6 +113,14 @@ while catching real regressions; recalibrate from evidence).
 - Improvements beyond tolerance and new cases are notes, never failures.
 - The baseline only moves via `--update-baseline` (explicit), after a human
   sanity-checks the numbers. A run never silently moves the goalposts.
+
+The baseline was regenerated on 04/12/2026 after `judge-eval` moved from
+GPT-5.5 to GPT-6.2 Sol; the first-calibration scores quoted in this document
+are the GPT-5.5 judge's. Under the new judge, two runs on the same fixtures
+agreed within the tolerance on every dimension except `faithfulness`, which
+differed by 13 points on the draft case and 30 on the lookup case. Treat a
+`faithfulness` regression or improvement as unconfirmed until it repeats; see
+`UPDATES.md` section 10.
 
 ## Benchmark fixtures
 

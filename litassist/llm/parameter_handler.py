@@ -34,8 +34,9 @@ def convert_thinking_effort(effort: str, model_name: str) -> dict:
 
     Args:
         effort: Universal effort level (none, minimal, low, medium, high, xhigh,
-            max). xhigh is the provider ceiling for Opus 4.7/4.8 and GPT-5.5, so
-            "max" maps to xhigh there; other families cap xhigh/max to high.
+            max). xhigh is the highest tier sent for the Opus 4.7/4.8 (incl.
+            Claude 5.x) and gpt5.5 (incl. GPT-5.6+/6.x) families, so "max" maps
+            to xhigh there; other families cap xhigh/max to high.
         model_name: Full model identifier (provider/model slug)
 
     Returns:
@@ -61,8 +62,9 @@ def convert_thinking_effort(effort: str, model_name: str) -> dict:
         }
         mapped_effort = effort_map.get(effort, "medium")
 
-        # GPT-5.5 exposes an xhigh reasoning tier (none/low/medium/high/xhigh);
-        # "max" maps to that ceiling. Older GPT-5 variants and o-series cap at
+        # The gpt5.5 family (GPT-5.5 and later, incl. GPT-6.x) exposes an xhigh
+        # reasoning tier; "max" maps to that ceiling (GPT-5.6+ also lists a native
+        # "max", which is not used here). Older GPT-5 variants and o-series cap at
         # high. REMINDER: re-check this when adding a new GPT-5.x / o-series model
         # in case its effort tiers differ.
         if model_family == "gpt5.5" and effort in ("xhigh", "max"):
@@ -94,9 +96,10 @@ def convert_thinking_effort(effort: str, model_name: str) -> dict:
             return {"reasoning": {"effort": mapped_effort}}
 
     elif model_family in ["claude_opus_4_7", "claude_opus_4_8"]:
-        # Opus 4.7/4.8 effort scale tops out at xhigh. OpenRouter's reasoning.effort
-        # enum is none/minimal/low/medium/high/xhigh - there is NO "max" tier, and
-        # sending "max" returns HTTP 400, so the universal "max" maps to xhigh.
+        # Opus 4.7/4.8 (and Claude 5.x, which shares the claude_opus_4_8 family)
+        # effort scale tops out at xhigh here: the universal "max" maps to xhigh.
+        # "max" used to return HTTP 400. OpenRouter's catalogue now lists a "max"
+        # tier for these models, but sending it has not been tested.
         effort_map = {
             "minimal": "low",
             "low": "low",

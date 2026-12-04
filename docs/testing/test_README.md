@@ -1,6 +1,6 @@
 # LitAssist Testing Documentation
 
-Last updated: 28/05/2026
+Last updated: 03/12/2026
 
 This document covers both automated unit tests (pytest) and manual integration validation scripts.
 
@@ -19,7 +19,7 @@ The automated test suite uses pytest and runs completely offline.
 ### What We Mock
 
 1. **OpenRouter** -- mocked model access and completion via the OpenRouter gateway
-2. **OpenAI** -- mocked completion (BYOK calls for o3-pro)
+2. **OpenAI** -- mocked OpenAI SDK client (`get_openai_client`), which LitAssist points at OpenRouter for every call
 3. **Google CSE** -- mocked case law lookup and search results
 
 All integrations are tested using mocks to ensure functionality without API costs.

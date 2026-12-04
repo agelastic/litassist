@@ -1,8 +1,8 @@
 # Model Parameter Filtering
 
-Last updated: 28/05/2026
+Last updated: 03/12/2026
 
-Parameters defined in `model_configs.yaml` are filtered at call time so that only parameters the target model actually supports reach the API. The filtering operates in two tiers: first identifying the model family, then applying a per-family allowlist.
+Parameters defined in `model_configs.yaml` are filtered at call time so that only parameters the target model actually supports reach the API, except the OpenRouter-specific sampling params (`min_p`, `top_a`, `repetition_penalty`), which are forwarded for every model and ignored downstream where unsupported. The filtering operates in two tiers: first identifying the model family, then applying a per-family allowlist.
 
 ## Data flow
 
@@ -26,11 +26,13 @@ model_configs.yaml          model_profiles.py            parameter_handler.py   
 ```
 MODEL_PATTERNS = {
     "openai_reasoning":  r"openai/o\d+"                              # o1, o3, o3-pro, o4 ...
-    "gpt5.5":            r"openai/gpt-5\.5"                          # active GPT-5.5 family
-    "gpt5.1":            r"openai/gpt-5\.1"                          # legacy GPT-5.1 family
-    "gpt5-pro":          r"openai/gpt-5-pro$"                        # legacy GPT-5 Pro family
+    "gpt5.5":            r"openai/gpt-(5\.[5-9]|6)"                  # GPT-5.5, 5.6+ and 6.x
+    "gpt5.1":            r"openai/gpt-5\.1"
+    "gpt5-pro":          r"openai/gpt-5-pro$"
     "gpt5":              r"openai/gpt-5$"
-    "claude4":           r"anthropic/claude-(opus-4|sonnet-4)(\.\d+)?"
+    "claude_opus_4_8":   r"anthropic/claude-(opus-4\.8$|[a-z]+-5)"   # Opus 4.8 and every Claude 5.x
+    "claude_opus_4_7":   r"anthropic/claude-opus-4\.7$"
+    "claude4_sampling":  r"anthropic/claude-(opus-4|sonnet-4)(\.\d+)?"  # other Claude 4.x
     "anthropic":         r"anthropic/claude"                          # catch-all Claude
     "google":            r"google/(gemini|palm|bard)"
     "openai_standard":   r"openai/(gpt|chatgpt)"                     # GPT-4, ChatGPT ...
@@ -43,12 +45,14 @@ MODEL_PATTERNS = {
 ```
 
 Examples:
-- `anthropic/claude-sonnet-4.6` matches `claude4`
+- `anthropic/claude-opus-5.5` and `anthropic/claude-sonnet-5.5` match `claude_opus_4_8` (the family name predates Claude 5.x and was not renamed when the pattern was widened)
+- `anthropic/claude-sonnet-4.6` matches `claude4_sampling`
 - `anthropic/claude-3-sonnet` matches `anthropic` (the broader catch-all)
 - `openai/o3-pro` matches `openai_reasoning`
-- `openai/gpt-5.5` matches `gpt5.5` (not `gpt5` or `openai_standard`)
+- `openai/gpt-6.2-sol` matches `gpt5.5` (not `openai_standard`); the family name likewise predates GPT-5.6+ and 6.x
+- `google/gemini-4-hydrogen` matches `google`; `x-ai/grok-4.7` matches `xai`
 
-If nothing matches, the family defaults to `"default"`.
+If nothing matches, the family defaults to `"default"`. An id that no specific pattern recognises (for example a later Claude or GPT generation) falls to a generic family such as `anthropic` or `openai_standard`, whose profile may not fit it; see the REMINDER in `model_profiles.py`.
 
 ## Tier 2 -- parameter allowlists
 
@@ -63,7 +67,8 @@ Each family key maps to an entry in `PARAMETER_PROFILES` (same file). A profile 
 Key differences between families:
 
 - **openai_reasoning / gpt5 / gpt5.1 / gpt5.5 / gpt5-pro** -- no `temperature` or `top_p` in the allowlist; `max_tokens` is transformed to `max_completion_tokens`.
-- **anthropic / claude4** -- allow `temperature`, `top_p`, `max_tokens`, `top_k`, `min_p`, `top_a`, `repetition_penalty`.
+- **claude_opus_4_8 / claude_opus_4_7** (Opus 4.7, Opus 4.8 and every Claude 5.x) -- no `temperature`, `top_p` or `top_k` in the allowlist; `max_tokens` is kept as is.
+- **anthropic / claude4_sampling** -- allow `temperature`, `top_p`, `max_tokens`, `top_k`, `min_p`, `top_a`, `repetition_penalty`.
 - **xai** -- allows `temperature` and `top_p`; OpenRouter-specific sampling params (`min_p`, `top_a`, `repetition_penalty`) are not in the allowlist but pass through as OpenRouter params (see below).
 - **cohere** -- transforms `top_k` -> `k`, `top_p` -> `p`, `stop` -> `stop_sequences`.
 - **mistral** -- transforms `seed` -> `random_seed`.
@@ -77,15 +82,21 @@ Key differences between families:
 
 Popped from the dict and converted by `convert_thinking_effort()` into a `reasoning` object (`{"reasoning": {"effort": "<level>"}}`). The mapping varies by family:
 
-- **openai_reasoning / gpt5 / gpt5.1 / xai**: effort values `minimal`, `low`, `medium`, `high` (with `max` mapped to `high`). o4 models additionally get `"summary": "auto"`.
-- **anthropic / claude4**: effort values `low`, `medium`, `high` (with `minimal` mapped to `low`, `max` mapped to `high`).
-- **google**: same mapping as Anthropic.
+- **any family**: `none` sends no `reasoning` object.
+- **openai_reasoning / gpt5 / gpt5.1 / gpt5-pro / xai**: effort values `minimal`, `low`, `medium`, `high` (with `xhigh` and `max` mapped to `high`; `minimal` is kept only for `gpt5` and o4 ids, otherwise mapped to `low`). o4 models additionally get `"summary": "auto"`.
+- **gpt5.5** (GPT-5.5, 5.6+ and 6.x): as above, except `xhigh` and `max` are mapped to `xhigh`.
+- **claude_opus_4_8 / claude_opus_4_7** (Opus 4.7, Opus 4.8 and every Claude 5.x): effort values `low`, `medium`, `high`, `xhigh` (with `minimal` mapped to `low`, `max` mapped to `xhigh`).
+- **anthropic / claude4_sampling**: effort values `low`, `medium`, `high` (with `minimal` mapped to `low`, `xhigh` and `max` mapped to `high`).
+- **google**: same mapping as anthropic / claude4_sampling.
+- **all other families** (`openai_standard`, `meta`, `mistral`, `cohere`, `moonshotai`, `default`): no `reasoning` object; the effort is dropped.
 
 After conversion, conflicting keys (`reasoning_effort`, `reasoning`, `thinking`, `thinking_config`) are removed to prevent API errors.
 
+If there is no `thinking_effort` and a `reasoning` object with an `effort` is supplied directly, that effort is normalised through the same per-family mapping; the object is dropped if the effort is `none` or the family has no mapping.
+
 ### 2. verbosity (handled second)
 
-Popped and converted by `convert_verbosity()` into `{"verbosity": "<level>"}`. Skipped entirely for `openai_reasoning` (o-series models do not support it).
+Popped and converted by `convert_verbosity()` into `{"verbosity": "<level>"}` (only `low`, `medium` and `high` are kept). Skipped entirely for `openai_reasoning`, `xai` and `google` (o-series, Grok and Gemini models do not accept it); sent for every other family, including Claude and the GPT-5/6 families.
 
 ### 3. Remaining parameters
 
@@ -97,6 +108,8 @@ Each remaining parameter is evaluated in order:
 4. If the key is in the OpenRouter params set (`reasoning`, `min_p`, `top_a`, `repetition_penalty`, `provider`, `verbosity`) -- keep (will be split into `extra_body` later).
 5. Otherwise -- silently dropped.
 
+Finally, for the `claude4_sampling` family only, if both `temperature` and `top_p` survive, `top_p` is dropped (Anthropic rejects both together on Claude 4.x since 4.1).
+
 ## OpenRouter extra_body split
 
 `execute_api_call_with_retry()` in `litassist/llm/api_handlers.py` performs a final split before the API call. Parameters in the OpenRouter set (returned by `get_openrouter_params()`) are moved from the filtered dict into an `extra_body` dict, because the OpenAI SDK does not recognise them as standard parameters. The call then looks like:
@@ -105,42 +118,43 @@ Each remaining parameter is evaluated in order:
 client.chat.completions.create(
     model=model_name,
     messages=messages,
-    extra_body=extra_body,   # reasoning, verbosity, min_p, etc.
+    extra_body=extra_body,   # reasoning, verbosity, min_p, etc., plus usage
     **filtered_params,       # temperature, top_p, max_tokens, etc.
 )
 ```
 
-If no OpenRouter params exist, the call omits `extra_body` entirely.
+`extra_body` is always sent: `execute_api_call_with_retry()` also adds `usage: {"include": true}`, which asks OpenRouter to return the call's cost in the response usage. For calls that run on the account's own provider keys (BYOK), OpenRouter returns a cost of 0 and reports the provider's charge as `cost_details.upstream_inference_cost`; `extract_usage_data()` adds it to the cost.
 
 ## Worked example
 
-Command `brainstorm-unorthodox` with model `x-ai/grok-4.20`:
+Command `brainstorm-unorthodox` with model `x-ai/grok-4.7`:
 
 ```yaml
 # model_configs.yaml
 brainstorm-unorthodox:
-  model: "x-ai/grok-4.20"
+  model: "x-ai/grok-4.7"
   temperature: 0.8
   top_p: 0.95
   min_p: 0.05
   repetition_penalty: 1.2
+  thinking_effort: "low"
   enforce_citations: false
   disable_tools: true
 ```
 
-1. `factory.py` pops `model`, `enforce_citations`, `disable_tools`. Remaining params: `{temperature: 0.8, top_p: 0.95, min_p: 0.05, repetition_penalty: 1.2}`.
-2. `get_model_family("x-ai/grok-4.20")` matches `"xai"`.
-3. No `thinking_effort` or `verbosity` to handle.
+1. `factory.py` pops `model`, `enforce_citations`, `disable_tools`. Remaining params: `{temperature: 0.8, top_p: 0.95, min_p: 0.05, repetition_penalty: 1.2, thinking_effort: "low"}`.
+2. `get_model_family("x-ai/grok-4.7")` matches `"xai"`.
+3. `thinking_effort: "low"` is converted to `{"reasoning": {"effort": "low"}}`. No `verbosity` to handle.
 4. Per-parameter filtering against the xai profile:
    - `temperature` -- in `allowed` -- kept.
    - `top_p` -- in `allowed` -- kept.
    - `min_p` -- not in `allowed`, but is in OpenRouter params set -- kept.
    - `repetition_penalty` -- not in `allowed`, but is in OpenRouter params set -- kept.
-5. Filtered result: `{temperature: 0.8, top_p: 0.95, min_p: 0.05, repetition_penalty: 1.2}`.
-6. In `api_handlers.py`, `min_p` and `repetition_penalty` move to `extra_body`.
-7. Final API call: `create(model="x-ai/grok-4.20", messages=[...], extra_body={min_p: 0.05, repetition_penalty: 1.2}, temperature=0.8, top_p=0.95)`.
+5. Filtered result: `{reasoning: {effort: "low"}, temperature: 0.8, top_p: 0.95, min_p: 0.05, repetition_penalty: 1.2}`.
+6. In `api_handlers.py`, `reasoning`, `min_p` and `repetition_penalty` move to `extra_body`, and `usage: {include: true}` is added.
+7. Final API call: `create(model="x-ai/grok-4.7", messages=[...], extra_body={reasoning: {effort: "low"}, min_p: 0.05, repetition_penalty: 1.2, usage: {include: true}}, temperature=0.8, top_p=0.95)`.
 
-If the same config were used with `openai/gpt-5.5`, steps 4-5 would drop `temperature`, `top_p`, `min_p`, and `repetition_penalty` entirely (none are in the gpt5.5 allowlist or transforms).
+If the same config were used with `openai/gpt-6.2-sol` (family `gpt5.5`), step 4 would drop `temperature` and `top_p` (neither is in the gpt5.5 allowlist or transforms); `min_p` and `repetition_penalty` would still be forwarded in `extra_body` as OpenRouter params, for OpenRouter or the provider to ignore, and `reasoning` would be sent as before.
 
 ## Files
 
@@ -157,6 +171,7 @@ If the same config were used with `openai/gpt-5.5`, steps 4-5 would drop `temper
 
 1. Add a regex pattern to `MODEL_PATTERNS` in `model_profiles.py`. Place it before any broader pattern that would match the same model names.
 2. Add a corresponding entry to `PARAMETER_PROFILES` with `allowed`, `transforms`, and optionally `system_message_support`.
-3. Add command entries referencing the new model in `model_configs.yaml`.
+3. If the family takes reasoning effort, add it to `convert_thinking_effort()` in `parameter_handler.py` (a family with no branch there gets no `reasoning` object). If it does not accept `verbosity`, add it to the verbosity skip set in `get_model_parameters()`.
+4. Add command entries referencing the new model in `model_configs.yaml`, then run `litassist refresh` and pytest.
 
-No code changes are needed in the filtering or API layers.
+No other code changes are needed in the filtering or API layers.

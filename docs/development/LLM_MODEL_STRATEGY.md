@@ -1,6 +1,6 @@
 # LitAssist LLM Model Strategy
 
-Last updated: 03/06/2026
+Last updated: 03/12/2026
 **Status**: Living Document
 **Purpose**: Comprehensive guide to LLM usage, model selection, and improvement strategies
 
@@ -25,16 +25,15 @@ Source of truth: `litassist/llm/model_configs.yaml`. Registered user-facing comm
 
 ### Active Models by Purpose
 
-| Model | Commands Using It | Purpose | Hallucination Rate | Cost |
-|-------|------------------|---------|-------------------|------|
-| **Claude Sonnet 4.6** | extractfacts, digest-*, caseplan, brainstorm-orthodox, verify-reasoning, cove, cove-questions, cove-verify, cove-final | Legal reasoning, foundational tasks | Model-dependent | $3/$15 |
-| **Claude Opus 4.7** | strategy, verify-soundness | Strategic reasoning and soundness checking | Model-dependent | Moderate |
-| **OpenAI GPT-5.5** | verification, verification-heavy, verify-soundness-heavy, verify-reasoning-heavy, cove-answers, cove-answers-heavy | Standard and heavy verification | Model-dependent | Premium |
-| **OpenAI o3-pro** | draft, counselnotes, barbrief, strategy-analysis, brainstorm-analysis | Advanced reasoning, superior drafting | ~15-20%* | Higher |
-| **xAI Grok 4.20** | brainstorm-unorthodox | Creative ideation | ~5-8% | Medium |
-| **Google Gemini 3.5 Flash** | lookup | Lookup synthesis over fetched sources | Model-dependent | Low |
+| Model | Commands Using It | Purpose | Context Window | Cost (USD per M tokens, in/out) |
+|-------|------------------|---------|----------------|------|
+| **Claude Sonnet 5.5** | extractfacts, digest-summary, digest-issues, caseplan-assessment, brainstorm-orthodox, verify-reasoning, cove, cove-questions, cove-verify, cove-final, faithfulness-claims, faithfulness-addendum | Extraction, digest, orthodox brainstorm, reasoning check, CoVe and faithfulness stages | 1,000,000 | $2/$10 |
+| **Claude Opus 5.5** | strategy, draft, caseplan, verify-soundness | Strategy, drafting, full case plans, standard soundness check | 1,000,000 | $4/$20 |
+| **OpenAI GPT-6.2 Sol** | verification, verification-heavy, verify-soundness-heavy, verify-reasoning-heavy, cove-answers, cove-answers-heavy, faithfulness-align, judge-eval, counselnotes, barbrief, brainstorm-analysis | Standard and heavy verification, counsel's notes, bar briefs, brainstorm analysis | 1,050,000 | $2/$10 |
+| **xAI Grok 4.7** | brainstorm-unorthodox | Creative ideation | 500,000 | $2/$6 |
+| **Google Gemini 4 Hydrogen** | updatefacts, lookup, lookup-irac, lookup-broad | Lookup synthesis over fetched sources; case-facts merge | 1,048,576 | $1.50/$7.50 |
 
-*\*o3-pro has higher hallucination rate but excels at structured reasoning and drafting*
+*No quality evaluation (benchmarks, hallucination rates, legal accuracy) has been run for any of these models; see Model Selection Strategy.*
 
 ### Key Configuration Principles
 
@@ -50,42 +49,50 @@ Source of truth: `litassist/llm/model_configs.yaml`. Registered user-facing comm
 
 ## Model Selection Strategy
 
-LitAssist uses task-based model selection: each command gets the model best suited
-to its job. Six model families serve distinct roles across 28 command configurations.
+LitAssist uses task-based model selection: each config key in `model_configs.yaml`
+names its own model. Five models serve 32 config keys. The November 2026 choice was
+the newest release in each vendor line at a chosen tier, read from OpenRouter catalogue metadata; no
+quality evaluation was run (UPDATES.md section 4.2).
 
-### Legal Reasoning (Claude Sonnet 4.6) -- 11 configurations
-- extractfacts, digest-*, caseplan, brainstorm-orthodox, verify-reasoning,
-  cove, cove-questions, cove-verify, cove-final
-- 1M context, GDPval-AA 1633 Elo, BigLaw Bench 87.6%
-- $3/$15 per M tokens
+### Legal Reasoning (Claude Sonnet 5.5) -- 12 configurations
+- extractfacts, digest-summary, digest-issues, caseplan-assessment, brainstorm-orthodox,
+  verify-reasoning, cove, cove-questions, cove-verify, cove-final, faithfulness-claims,
+  faithfulness-addendum
+- 1M context, $2/$10 per M tokens
+- No sampling parameters sent; reasoning effort as configured
 
-### Advanced Reasoning and Drafting (o3-pro) -- 5 commands
-- draft, counselnotes, barbrief, strategy-analysis, brainstorm-analysis
-- Extended thinking with structured reasoning traces
-- Restricted parameters: `max_completion_tokens` and `reasoning_effort` only
-
-### Verification (GPT-5.5) -- 6 configurations
+### Verification and Analysis (GPT-6.2 Sol) -- 11 configurations
 - verification, verification-heavy, verify-soundness-heavy, verify-reasoning-heavy,
-  cove-answers, cove-answers-heavy
+  cove-answers, cove-answers-heavy, faithfulness-align, judge-eval
+- counselnotes, barbrief, brainstorm-analysis
 - Heavy variants use higher reasoning effort for professional liability requirements
+- 1,050,000-token context, $2/$10 per M tokens
 
-### Strategy and Soundness (Claude Opus 4.7) -- 2 configurations
-- strategy, verify-soundness
-- Deep analysis for strategic options and legal soundness review
+### Strategy, Drafting and Soundness (Claude Opus 5.5) -- 4 configurations
+- strategy, draft, caseplan, verify-soundness
+- `draft` is on Opus so that its generator differs from the inline verifier and from
+  `judge-eval`, both of which run on GPT-6.2 Sol
+- 1M context, $4/$20 per M tokens
 
-### Lookup Synthesis (Gemini 3.5 Flash) -- 1 configuration
-- lookup
-- Fast synthesis over fetched case-law sources
+### Lookup Synthesis (Gemini 4 Hydrogen) -- 4 configurations
+- lookup, lookup-irac, lookup-broad, updatefacts
+- Synthesis over fetched case-law sources; updatefacts merges condensed facts
+- 1,048,576-token context, $1.50/$7.50 per M tokens
 
-### Creative Brainstorming (Grok 4.20) -- 1 command
+### Creative Brainstorming (Grok 4.7) -- 1 command
 - brainstorm-unorthodox
-- High temperature (0.8) with auto-verification due to higher hallucination tendency
+- Temperature 0.8 (sent); `thinking_effort: low`
+- Moved by the newest-in-line rule, then checked on the refusal harness
+  (`test-scripts/test_unorthodox_models.py`, 28/11/2026): 15 parseable
+  strategies in 3/3 trials, no refusals
+- 500,000-token context, $2/$6 per M tokens
 
 ### Cost-Quality Tradeoffs
 
-- 40-50% cost reduction vs single-model approach
-- <2% hallucination rate on critical verification
-- Sonnet 4.6 handles most tasks at 80% lower cost than GPT-5.5
+- No quality evaluation has been run for the current models, so no cost-quality
+  tradeoff has been measured
+- Per-call cost depends on reasoning tokens as well as the listed prices; measured
+  costs are in UPDATES.md sections 4.4, 10.3 and 11
 
 ---
 
@@ -95,38 +102,49 @@ to its job. Six model families serve distinct roles across 28 command configurat
 
 ### Model Capabilities Summary
 
-#### Claude Sonnet 4.6
-- **Model ID**: `anthropic/claude-sonnet-4.6`
-- **Context Window**: 1M tokens
-- **Pricing**: $3/$15 per M tokens
-- **Benchmarks**: GDPval-AA 1633 Elo, BigLaw Bench 87.6%, SWE-bench 79.6%
-- **Key Features**: Extended thinking mode, strong instruction following
-- **Parameters**: temperature, top_p, thinking_effort (low/medium/high/max)
-- **BYOK**: Not required on OpenRouter
-- **Commands**: extractfacts, digest stages, caseplan stages, brainstorm-orthodox, verify-reasoning, and CoVe scaffold/final stages
+Reasoning is mandatory on all five models and cannot be switched off; `low` is the
+lowest tier that takes effect. Context window and price are recorded in
+`litassist/llm/model_capabilities.yaml` (regenerated by `litassist refresh`).
 
-#### GPT-5.5
-- **Model ID**: `openai/gpt-5.5`
-- **Purpose**: Standard and heavy verification stages
-- **Key Features**: 6x fewer factual errors, 80% fewer hallucinations than o3
-- **Parameters**: GPT-5 family parameters; sampling params are filtered out before API calls
-- **BYOK**: Not required on OpenRouter
-- **Commands**: verification, verification-heavy, verify-soundness-heavy, verify-reasoning-heavy, cove-answers, cove-answers-heavy
+#### Claude Sonnet 5.5
+- **Model ID**: `anthropic/claude-sonnet-5.5`
+- **Context Window**: 1,000,000 tokens; max output 128,000
+- **Pricing**: $2/$10 per M tokens
+- **Reasoning**: Mandatory; provider default effort `high`
+- **Parameters**: thinking_effort (`max` is sent as `xhigh`), verbosity where configured; temperature and top_p are not sent (configured values are kept as recorded intent)
+- **Commands**: extractfacts, digest stages, caseplan-assessment, brainstorm-orthodox, verify-reasoning, CoVe scaffold/verify/final stages, faithfulness-claims, faithfulness-addendum
 
-#### OpenAI o3-pro
-- **Model ID**: `openai/o3-pro`
-- **Purpose**: Extended comprehensive document generation
-- **Supported Parameters**: `max_completion_tokens` (NOT max_tokens), `reasoning_effort`
-- **Restrictions**: NO temperature, top_p, or penalty parameters
-- **BYOK**: Required through OpenRouter
-- **Max Output**: 32768 tokens (32K)
-- **Commands**: barbrief, counselnotes, draft, strategy-analysis, brainstorm-analysis
+#### Claude Opus 5.5
+- **Model ID**: `anthropic/claude-opus-5.5`
+- **Context Window**: 1,000,000 tokens; max output 128,000
+- **Pricing**: $4/$20 per M tokens
+- **Reasoning**: Mandatory; provider default effort `high` (`caseplan` sets no thinking_effort and runs at this default)
+- **Parameters**: As Sonnet 5.5; verbosity is sent for strategy (medium), draft and verify-soundness (high)
+- **Commands**: strategy, draft, caseplan, verify-soundness
 
-#### Grok 4.20
-- **Model ID**: `x-ai/grok-4.20`
+#### GPT-6.2 Sol
+- **Model ID**: `openai/gpt-6.2-sol`
+- **Context Window**: 1,050,000 tokens; max output 128,000
+- **Pricing**: $2/$10 per M tokens
+- **Reasoning**: Mandatory; provider default effort `medium`
+- **Parameters**: GPT-5 family parameters (`gpt5.5` family); `max` is sent as `xhigh`; verbosity is sent for barbrief and verify-soundness-heavy; sampling params are filtered out before API calls
+- **Commands**: verification, verification-heavy, verify-soundness-heavy, verify-reasoning-heavy, cove-answers, cove-answers-heavy, faithfulness-align, judge-eval, counselnotes, barbrief, brainstorm-analysis
+
+#### Gemini 4 Hydrogen
+- **Model ID**: `google/gemini-4-hydrogen`
+- **Context Window**: 1,048,576 tokens; max output 943,718
+- **Pricing**: $1.50/$7.50 per M tokens
+- **Reasoning**: Mandatory; provider default effort `medium`; all four keys set `low`
+- **Parameters**: temperature and top_p are sent; verbosity is never sent; `max` would be sent as `high`
+- **Commands**: updatefacts, lookup, lookup-irac, lookup-broad
+
+#### Grok 4.7
+- **Model ID**: `x-ai/grok-4.7`
 - **Purpose**: Creative legal strategy generation
-- **Auto-verification**: Enabled due to higher hallucination tendency
-- **Parameters**: temperature (0.8), top_p (0.95), min_p (0.05) for creativity
+- **Context Window**: 500,000 tokens; max output 450,000
+- **Pricing**: $2/$6 per M tokens
+- **Reasoning**: Mandatory; provider default effort `high`; the key sets `low`
+- **Parameters**: temperature (0.8) and top_p (0.95) are sent; min_p (0.05) and repetition_penalty (1.2) are forwarded but Grok 4.7 does not list them; verbosity is never sent
 - **Commands**: brainstorm-unorthodox
 
 ### Dynamic Parameter System
@@ -135,12 +153,14 @@ LitAssist uses pattern-based parameter filtering:
 
 ```python
 MODEL_PATTERNS = {
-    "openai_reasoning": r"openai/o\d+",      # o3, o3-pro, future o4, o5
-    "gpt5.5": r"openai/gpt-5\.5",           # active GPT-5.5 family
+    "openai_reasoning": r"openai/o\d+",      # o-series reasoning models
+    "gpt5.5": r"openai/gpt-(5\.[5-9]|6)",   # GPT-5.5, 5.6+ and 6.x (gpt-6.2-sol)
     "gpt5.1": r"openai/gpt-5\.1",           # legacy GPT-5.1 family
     "gpt5-pro": r"openai/gpt-5-pro$",       # legacy GPT-5 Pro family
     "gpt5": r"openai/gpt-5$",               # GPT-5 base model
-    "claude4": r"anthropic/claude-(opus-4|sonnet-4)(\.\d+)?",  # Claude 4.x
+    "claude_opus_4_8": r"anthropic/claude-(opus-4\.8$|[a-z]+-5)",  # Opus 4.8 and every Claude 5.x
+    "claude_opus_4_7": r"anthropic/claude-opus-4\.7$",
+    "claude4_sampling": r"anthropic/claude-(opus-4|sonnet-4)(\.\d+)?",  # other Claude 4.x
     "anthropic": r"anthropic/claude",         # Other Claude models
     "google": r"google/(gemini|palm|bard)",
     "openai_standard": r"openai/(gpt|chatgpt)",
@@ -148,28 +168,32 @@ MODEL_PATTERNS = {
 }
 ```
 
+Family names were not renamed: `gpt5.5` also covers GPT-5.6+ and GPT-6.x, and
+`claude_opus_4_8` covers every Claude 5.x id. The full table is in
+`litassist/llm/model_profiles.py`.
+
 **Benefits**:
-- Future model versions work without code changes
+- Future model versions that match an existing pattern get that family's profile without code changes; check that it fits (REMINDER in `model_profiles.py`)
 - No hardcoded model-specific logic
 - Automatic parameter filtering per model family
 - Maintainable centralized configuration
 
 ### Common Model Restrictions
 
-**o3-pro Restrictions**:
-- ✅ **Allowed**: `max_completion_tokens`, `reasoning_effort`
-- ❌ **Forbidden**: `temperature`, `top_p`, `max_tokens`, `frequency_penalty`, `presence_penalty`
-- ⚠️ **Note**: Use `max_completion_tokens` NOT `max_tokens`
+**Claude 5.x (Sonnet 5.5, Opus 5.5)**:
+- **Universal**: Works with `thinking_effort` parameter (`max` is sent as `xhigh`)
+- **Sampling Parameters**: temperature, top_p and top_k are filtered out
+- **Tool Calling**: Every configured key sets `disable_tools: true`
 
-**Claude Sonnet 4.6**:
-- ✅ **Universal**: Works with `thinking_effort` parameter
-- ⚠️ **Tool Calling**: May need `disable_tools: True` on OpenRouter (Sept 2025 issue)
+**GPT-5 Family (includes GPT-6.2 Sol)**:
+- **Allowed Parameters**: reasoning, verbosity, max_completion_tokens, structured outputs, tool fields
+- **Thinking Mode**: Supports `thinking_effort` parameter (`max` is sent as `xhigh` for GPT-5.5 and later)
+- **Sampling Parameters**: temperature and top_p are filtered out
 
-**GPT-5 Family**:
-- ✅ **Allowed Parameters**: reasoning, verbosity, max_completion_tokens, structured outputs, tool fields
-- ✅ **Thinking Mode**: Supports `thinking_effort` parameter
-- ❌ **Sampling Parameters**: temperature and top_p are filtered out
-- **Access**: Standard OpenRouter model
+**Gemini 4 Hydrogen and Grok 4.7**:
+- **Sampling Parameters**: temperature and top_p are sent (the only configured models that accept them)
+- **Verbosity**: Never sent
+- **Thinking Mode**: `max` is sent as `high`
 
 ### OpenRouter Configuration
 
@@ -180,9 +204,15 @@ openrouter:
   api_key: "your-openrouter-api-key"
 ```
 
-For `openai/o3-pro` and other BYOK models, add the provider key in the
+To run calls on your own provider keys (BYOK), add the provider key in the
 OpenRouter integrations dashboard:
 https://openrouter.ai/settings/integrations
+
+OpenRouter's generation records for the 28/11/2026 live checks show every call ran
+on the account's own provider keys for Anthropic, OpenAI, Google and xAI. Whether
+any current model requires BYOK is not known. For BYOK calls OpenRouter returns
+`usage.cost` = 0 and reports the provider's charge separately; LitAssist's logged
+cost is the sum.
 
 **For detailed configuration**, see `MODEL_CONFIGURATION.md`:
 - Complete COMMAND_CONFIGS dictionary
@@ -233,10 +263,10 @@ https://openrouter.ai/settings/integrations
 
 ### 1. Lookup Command - Case Law Research
 
-**Current Implementation** (February 2026):
-- Model: `anthropic/claude-sonnet-4.6`
-- Temperature: 0.2, top_p: 0.4
-- Context: 1M tokens
+**Current Implementation**:
+- Model: `google/gemini-4-hydrogen`
+- Temperature / top_p by mode: `lookup-irac` (default) 0 / 0.1, `lookup-broad` 0.4 / 0.8; `thinking_effort: low`
+- Context: 1,048,576 tokens
 - Single-stage pipeline
 
 **Enhancement Opportunities**:
@@ -271,8 +301,8 @@ Example: Smith v Jones [2023] HCA 15; (2023) 412 ALR 1 (Gordon J at [45]-[47])""
 ### 2. Digest Command - Document Analysis
 
 **Current Implementation**:
-- Model: `claude-sonnet-4.6`
-- Modes: summary (temp 0.2) or issues (temp 0.5)
+- Model: `claude-sonnet-5.5`
+- Modes: summary (`thinking_effort: medium`) or issues (`thinking_effort: high`); the configured temperatures (0.2, 0.5) are not sent
 - No multi-stage refinement
 
 **Enhancement Opportunities**:
@@ -295,8 +325,8 @@ Example: Smith v Jones [2023] HCA 15; (2023) 412 ALR 1 (Gordon J at [45]-[47])""
 ### 3. ExtractFacts Command - Structured Extraction
 
 **Current Implementation**:
-- Model: `claude-sonnet-4.6`
-- Temperature: 0, top_p: 0.15
+- Model: `claude-sonnet-5.5`
+- `thinking_effort: high`; temperature 0 and top_p 0.15 are configured but not sent (Sonnet 5.5 accepts no sampling parameters)
 - Fixed 10-heading structure
 - Mandatory verification
 
@@ -334,10 +364,10 @@ Example:
 ### 4. Brainstorm Command - Strategy Generation
 
 **Current Implementation**:
-- Orthodox: Claude Sonnet 4.6 (temp 0.7)
-- Unorthodox: Grok 4.20 (temp 0.9)
-- Analysis: o3-pro (thinking_effort: high)
-- Auto-verification for Grok
+- Orthodox: Claude Sonnet 5.5 (thinking_effort: medium; temperature not sent)
+- Unorthodox: Grok 4.7 (temp 0.8, thinking_effort: low)
+- Analysis: GPT-6.2 Sol (thinking_effort: high)
+- Citations in all strategies are checked (plus one bulk plausibility LLM call on the analysis model, GPT-6.2 Sol, when any citation is unverified); LLM verification of the output only with `--verify`
 
 **Enhancement Opportunities**:
 
@@ -373,8 +403,8 @@ Now attack each strategy from the opponent's perspective:
 ### 5. Strategy Command - Strategic Planning
 
 **Current Implementation**:
-- Model: `claude-sonnet-4.6`
-- Temperature: 0.7, top_p: 0.95
+- Model: `claude-opus-5.5`
+- thinking_effort: max (sent as `xhigh`), verbosity: medium; temperature 0.7 and top_p 0.95 are configured but not sent
 - Multi-stage: options → steps → documents
 - Simple probability percentages
 
@@ -446,7 +476,7 @@ Alternative paths:
 ### 6. Draft Command - Document Generation
 
 **Current Implementation**:
-- Model: `o3-pro`
+- Model: `claude-opus-5.5`
 - thinking_effort: high, verbosity: high
 - Full-context drafting (all inputs concatenated into one LLM call)
 - Dynamic prompts
@@ -477,9 +507,9 @@ Alternative paths:
 ### 7. Verification System
 
 **Current Implementation**:
-- verification: GPT-5.5 (standard verification)
-- verification-heavy: GPT-5.5 (critical tasks <1% hallucination)
-- verify-soundness: Opus 4.7 (standard), GPT-5.5 (heavy)
+- verification: GPT-6.2 Sol (standard verification)
+- verification-heavy: GPT-6.2 Sol (critical tasks; `max` effort, sent as `xhigh`)
+- verify-soundness: Opus 5.5 (standard), GPT-6.2 Sol (heavy)
 - Chain of Verification (CoVe): 4-stage pipeline
 
 **Enhancement Opportunities**:
@@ -510,12 +540,11 @@ Alternative paths:
 #### 1. OpenAI o4 Family
 
 **Potential Applications**:
-- `strategy-analysis`: Upgrade from o3-pro for transparent trace summaries
 - `draft`: Consider o4-mini for faster latency while maintaining reasoning quality
 
 **Prerequisites**:
 - OpenRouter support confirmed
-- Benchmarks show improvement over o3-pro
+- Benchmarks show improvement over the model currently configured for the command
 - Cost/quality tradeoff favorable
 
 **Parameter Changes Needed**:
@@ -710,20 +739,16 @@ Reference relevant practice directions and court guides.
 
 ### Current State
 
-**Average Cost Per Command**:
-- Simple commands (lookup, extractfacts): $0.10-0.30
-- Medium commands (digest, strategy): $0.30-0.80
-- Complex commands (draft, barbrief): $0.80-2.00
-- Verification: $0.20-1.50 depending on level
-
-**Quality Score**: 8-9/10 (professional-grade outputs)
+**Average Cost Per Command**: Not measured for the current models. Per-call cost
+depends on reasoning tokens as well as the listed per-token prices (see Model
+Selection Strategy).
 
 ### With Full Improvements
 
-**Estimated Cost Per Command**:
-- Simple: $0.20-0.50 (2x increase for confidence scoring)
-- Medium: $0.80-1.50 (2-3x for multi-stage refinement)
-- Complex: $2.00-5.00 (3-4x for iterative improvement)
+**Estimated Cost Per Command** (relative to the current implementation):
+- Simple: 2x increase for confidence scoring
+- Medium: 2-3x for multi-stage refinement
+- Complex: 3-4x for iterative improvement
 - Verification: Same (already comprehensive)
 
 **Quality Score**: 9.5/10 (senior barrister quality)
@@ -763,7 +788,7 @@ models:
   commands:
     strategy: "anthropic/claude-opus-4.7"    # Override default
     verification-heavy: "openai/gpt-5.5"     # When available
-    lookup: "google/gemini-3.5-flash"       # Active lookup model
+    lookup: "google/gemini-4-hydrogen"      # Active lookup model
 ```
 
 **Benefits**:
@@ -836,11 +861,11 @@ LitAssist has achieved **professional-grade legal AI assistance** through:
 2. **Prompt Engineering Excellence**: YAML-based externalization enables rapid iteration
 3. **No-Parsing Philosophy**: Trust LLMs to format correctly, eliminate brittle parsing
 4. **Australian Legal Focus**: Deep domain knowledge in all prompts and configurations
-5. **Professional Liability Awareness**: Sub-2% hallucination on critical tasks
+5. **Professional Liability Awareness**: Inline verification of extractfacts, strategy and draft runs on a different model (GPT-6.2 Sol) from the generator
 
 **Key Architectural Wins**:
-- Claude Sonnet 4.6 for legal reasoning (state-of-the-art litigation performance)
-- GPT-5 family for verification (1.4-1.6% hallucination rate)
+- Claude Sonnet 5.5 for legal reasoning
+- GPT-6.2 Sol (GPT-5 family profile) for verification
 - OpenRouter routing (unified multi-provider management)
 - Dynamic parameter filtering (model family awareness)
 
@@ -850,4 +875,4 @@ LitAssist has achieved **professional-grade legal AI assistance** through:
 - Multi-model consensus (quality ceiling for critical tasks)
 - Structured outputs (eliminate remaining parsing code)
 
-Task-based model selection achieves 40-50% cost reduction while improving quality by matching each command to the most suitable model.
+Task-based model selection gives each config key its own model. The November 2026 choice was the newest release in each vendor line at a chosen tier, with no quality evaluation (UPDATES.md section 4.2).

@@ -9,7 +9,7 @@ This guide provides comprehensive installation instructions for LitAssist, inclu
 - **Python 3.11+**
 - **Git** for cloning the repository
 - **Homebrew** (macOS) or equivalent package manager
-- **API Keys** for OpenRouter and Google CSE (provider-level BYOK for e.g. `openai/o3-pro` is configured at OpenRouter, not in this project's config)
+- **API Keys** for OpenRouter and Google CSE (provider-level BYOK keys, if used, are configured at OpenRouter, not in this project's config)
 
 ## Installation Methods
 
@@ -120,12 +120,12 @@ nano config.yaml
 
 **Required Services:**
 
-1. **OpenRouter** - Sole API gateway for all LLM access (Claude, Grok, GPT, o3-pro, Gemini)
+1. **OpenRouter** - Sole API gateway for all LLM access (Claude, GPT, Gemini, Grok)
    - Get key at: https://openrouter.ai/
    - Used for: All text generation commands
-   - For BYOK access to specific provider models (e.g. `openai/o3-pro`), add the
-     provider key at https://openrouter.ai/settings/integrations -- not in
-     this project's config.yaml.
+   - To run calls on your own provider keys (BYOK), add them at
+     https://openrouter.ai/settings/integrations -- not in this project's
+     config.yaml.
 
 2. **Google Custom Search** - For case law lookup
    - Get API key: https://developers.google.com/custom-search/v1/overview

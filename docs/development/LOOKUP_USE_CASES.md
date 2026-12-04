@@ -1,12 +1,12 @@
 # Lookup Command Use Cases and Workflows
 
-Last updated: 02/06/2026
+Last updated: 03/12/2026
 
 ## Overview
 
 This document provides real-world examples of how lawyers use the lookup command in daily practice.
 
-The lookup command searches Jade and AustLII via Google CSE and uses `google/gemini-3.5-flash` (per `litassist/llm/model_configs.yaml`) to synthesise results. Key options:
+The lookup command searches Jade and AustLII via Google CSE and uses `google/gemini-4-hydrogen` (per `litassist/llm/model_configs.yaml`) to synthesise results. Key options:
 
 - `--mode irac` (default) — structured IRAC analysis; `--mode broad` — wider discursive answer
 - `--extract citations|principles|checklist` — extract a specific output type

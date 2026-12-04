@@ -1,6 +1,6 @@
 # LitAssist Architecture
 
-Last updated: 17/06/2026
+Last updated: 03/12/2026
 
 ## Overview
 LitAssist is a Python-based CLI tool for AI-powered litigation support in Australian law. It uses LLMs (via OpenRouter) and external search (Google CSE) to assist with legal research, document analysis, strategy generation, and drafting.
@@ -58,9 +58,9 @@ The 12 registered user-facing commands are: `lookup`, `digest`, `extractfacts`, 
 
 ### 3. LLM Integration
 - **Factory Pattern**: `litassist/llm/factory.py` provides `LLMClientFactory.for_command("commandname")` to create configured clients.
-- **Configuration**: Model assignments in `litassist/llm/model_configs.yaml` (temperature, top_p, max_tokens per command).
+- **Configuration**: Model assignments in `litassist/llm/model_configs.yaml` (model, thinking_effort, temperature, top_p and other decoding parameters per command). `litassist/llm/parameter_handler.py` drops what a model family does not accept; temperature and top_p reach only the Gemini and Grok keys.
 - **Client**: `litassist/llm/client.py` handles API interactions via OpenRouter. Base system prompts (Australian law, anti-injection, anti-hallucination) are automatically prepended.
-- **Current model families**: The active model configuration includes `anthropic/claude-sonnet-4.6`, `anthropic/claude-opus-4.7`, `openai/gpt-5.5`, `openai/o3-pro`, `google/gemini-3.5-flash`, and `x-ai/grok-4.20`. Older model references in historical changelog sections are not current-state configuration.
+- **Current model families**: The active model configuration includes `anthropic/claude-sonnet-5.5`, `anthropic/claude-opus-5.5`, `openai/gpt-6.2-sol`, `google/gemini-4-hydrogen`, and `x-ai/grok-4.7`. Older model references in historical changelog sections are not current-state configuration.
 
 ### 4. Citation Handling & Verification
 - **Offline Validation**: `litassist/citation_patterns.py` validates citation format (pattern matching, no network).
@@ -74,11 +74,11 @@ The 12 registered user-facing commands are: `lookup`, `digest`, `extractfacts`, 
 
 ### 5. Logging
 - `litassist/logging/` package with `log_task_event()` as the primary API.
-- Every LLM call logged with timestamp, model, parameters, token counts, and costs.
+- Every LLM call logged with timestamp, model, parameters, token counts, and costs. For BYOK calls OpenRouter returns `usage.cost` = 0 and reports the provider's charge separately; the logged cost is the sum.
 - Command outputs saved to `outputs/`; audit logs saved to `logs/`.
 
 ## External Integrations
-- **OpenRouter**: Primary API gateway for all LLM calls (Claude, GPT, Gemini, Grok, o3-pro).
+- **OpenRouter**: Primary API gateway for all LLM calls (Claude, GPT, Gemini, Grok).
 - **Google Custom Search Engine (CSE)**: Retrieves legal documents from Jade.io and AustLII.
 - **curl_cffi**: Primary content-fetch transport with Chrome 136 TLS impersonation. Defeats Cloudflare TLS fingerprint detection for HTML responses on AustLII and similar protected hosts. Direct `requests` is not used for content fetching.
 - **Jina Reader**: Fallback transport used by `litassist/commands/lookup/fetchers.py` when curl_cffi returns a Cloudflare challenge body, a JavaScript SPA shell, or non-HTML content. Also serves `ndfv.jade.io` URLs directly. Never dispatched to austlii.edu.au hosts (AustLII always Cloudflare-challenges Jina's datacentre IPs; guarded since 11/06/2026). Narrower role since the May 2026 fetcher rework (see CHANGELOG).

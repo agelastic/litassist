@@ -9,8 +9,9 @@ returned/logged figure reflects EVERY paid call, not just the last one.
 
 from typing import Any, Dict, Optional
 
-# Numeric usage fields summed across calls. `cost` is OpenRouter's actual billed
-# USD for the call (present when usage accounting is enabled on the request).
+# Numeric usage fields summed across calls. `cost` is the call's USD cost from
+# OpenRouter's usage, including the provider's charge under BYOK (set in
+# response_parser.extract_usage_data).
 _SUM_KEYS = ("prompt_tokens", "completion_tokens", "total_tokens", "cost")
 
 

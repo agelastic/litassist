@@ -34,6 +34,19 @@ class TestGetModelFamily:
         assert get_model_family("anthropic/claude-opus-4.7") == "claude_opus_4_7"
         assert get_model_family("anthropic/claude-opus-4.8") == "claude_opus_4_8"
 
+        # Claude 5.x (opus/sonnet/haiku/fable) accepts no sampling params either
+        # and shares the Opus 4.8 family. A 4.x id must not be caught by the 5.x
+        # arm of that pattern.
+        for model in (
+            "anthropic/claude-sonnet-5",
+            "anthropic/claude-sonnet-5.5",
+            "anthropic/claude-opus-5.5",
+            "anthropic/claude-haiku-5.5",
+            "anthropic/claude-fable-5.2",
+        ):
+            assert get_model_family(model) == "claude_opus_4_8", model
+        assert get_model_family("anthropic/claude-haiku-4.5") != "claude_opus_4_8"
+
         # Other Claude 4.x (older opus, all sonnet-4.x) still honour sampling but
         # reject temperature+top_p together. Cover both arms of the (opus-4|sonnet-4)
         # alternation.
@@ -54,6 +67,21 @@ class TestGetModelFamily:
 
         # Without provider prefix, won't match
         assert get_model_family("gpt-4") == "default"
+
+    def test_gpt55_family_covers_later_gpt_models(self):
+        """GPT-5.6+ and GPT-6.x share the gpt5.5 family, not openai_standard."""
+        for model in (
+            "openai/gpt-5.5",
+            "openai/gpt-5.6-sol",
+            "openai/gpt-6-sol",
+            "openai/gpt-6.1-terra",
+            "openai/gpt-6.2-sol",
+            "openai/gpt-6.2-astra-pro",
+        ):
+            assert get_model_family(model) == "gpt5.5", model
+        # Earlier GPT-5 point releases keep their own families.
+        assert get_model_family("openai/gpt-5.1") == "gpt5.1"
+        assert get_model_family("openai/gpt-5") == "gpt5"
 
     def test_google_models(self):
         """Test identification of Google models."""
@@ -229,7 +257,8 @@ class TestClaude4ParameterHandling:
     Opus 4.7+ removed temperature/top_p/top_k (non-default values 400). All
     Claude 4.x (since 4.1) reject temperature and top_p specified together.
     Opus 4.7/4.8 added the extended effort scale low..high..xhigh (the universal
-    "max" maps to xhigh; OpenRouter's reasoning.effort enum has no "max" tier).
+    "max" is sent as xhigh; the catalogue now lists "max", but sending it is
+    untested).
     """
 
     def test_opus_47_strips_sampling(self):
@@ -265,8 +294,8 @@ class TestClaude4ParameterHandling:
         assert "temperature" not in filtered
 
     def test_opus_48_caps_effort_at_xhigh(self):
-        # OpenRouter's reasoning.effort enum tops out at xhigh (no "max" tier), so
-        # the universal "max" must map to xhigh; sending "max" returns HTTP 400.
+        # The universal "max" is sent as xhigh. The catalogue now lists "max"
+        # for this model, but sending it is untested.
         assert convert_thinking_effort("xhigh", "anthropic/claude-opus-4.8") == {
             "reasoning": {"effort": "xhigh"}
         }
@@ -282,6 +311,22 @@ class TestClaude4ParameterHandling:
         assert convert_thinking_effort("xhigh", "anthropic/claude-sonnet-4.6") == {
             "reasoning": {"effort": "high"}
         }
+
+    def test_claude5_strips_sampling_keeps_effort_and_verbosity(self):
+        # Claude 5.x lists no temperature/top_p/top_k; under the generic
+        # `anthropic` profile both sampling params were forwarded together and
+        # effort was capped at high.
+        filtered = get_model_parameters(
+            "anthropic/claude-sonnet-5.5",
+            {
+                "temperature": 0,
+                "top_p": 0.15,
+                "top_k": 40,
+                "thinking_effort": "max",
+                "verbosity": "high",
+            },
+        )
+        assert filtered == {"reasoning": {"effort": "xhigh"}, "verbosity": "high"}
 
 
 class TestRecentModelParameterMapping:
@@ -302,8 +347,22 @@ class TestRecentModelParameterMapping:
             "reasoning": {"effort": "xhigh"}
         }
 
+    def test_gpt6_keeps_reasoning_and_strips_sampling(self):
+        # Under openai_standard a GPT-6 id lost its reasoning effort entirely
+        # (no effort map for that family) and had temperature/top_p forwarded.
+        filtered = get_model_parameters(
+            "openai/gpt-6.2-sol",
+            {
+                "temperature": 0.2,
+                "top_p": 0.3,
+                "thinking_effort": "max",
+                "verbosity": "high",
+            },
+        )
+        assert filtered == {"reasoning": {"effort": "xhigh"}, "verbosity": "high"}
+
     def test_gpt51_caps_at_high(self):
-        # Only GPT-5.5 exposes xhigh; older GPT-5 variants cap to high.
+        # Only the gpt5.5 family exposes xhigh; older GPT-5 variants cap to high.
         assert convert_thinking_effort("xhigh", "openai/gpt-5.1") == {
             "reasoning": {"effort": "high"}
         }
@@ -341,7 +400,7 @@ class TestRecentModelParameterMapping:
     def test_supports_system_messages(self):
         # o-series reasoning models do not accept system messages; everything
         # else (incl. the default profile) does. Gates message-array
-        # construction for the o3-pro commands (draft/counselnotes/barbrief/etc).
+        # construction.
         assert supports_system_messages("openai/o3-pro") is False
         assert supports_system_messages("openai/o1-preview") is False
         assert supports_system_messages("anthropic/claude-opus-4.7") is True

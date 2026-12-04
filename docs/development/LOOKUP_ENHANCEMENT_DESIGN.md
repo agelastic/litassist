@@ -1,12 +1,12 @@
 # Lookup Command Enhancement Roadmap
 
-Last updated: 12/06/2026
+Last updated: 03/12/2026
 
 Source of truth: lookup command registration is in `litassist/commands/__init__.py`; lookup model assignment is in `litassist/llm/model_configs.yaml`; active fetcher implementation is in `litassist/commands/lookup/fetchers.py`.
 
 ## Current State (May 2026)
 
-The lookup command is a modular system at `litassist/commands/lookup/` that searches Jade and AustLII via Google CSE, fetches accessible content, and synthesises results with `google/gemini-3.5-flash` (per `litassist/llm/model_configs.yaml`).
+The lookup command is a modular system at `litassist/commands/lookup/` that searches Jade and AustLII via Google CSE, fetches accessible content, and synthesises results with `google/gemini-4-hydrogen` (per `litassist/llm/model_configs.yaml`).
 
 ### Implemented features
 

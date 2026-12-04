@@ -49,7 +49,7 @@ Centralized client that provides a standardized interface to various LLM provide
 from litassist.llm.client import LLMClient
 
 # Initialize with model ID and parameters
-client = LLMClient("anthropic/claude-sonnet-4.6", temperature=0.2)
+client = LLMClient("google/gemini-4-hydrogen", temperature=0.2)
 
 # Standard message format for all models
 content, usage = client.complete([

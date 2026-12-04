@@ -1,6 +1,6 @@
 # LitAssist Verification System - Comprehensive Documentation
 
-Last updated: 17/06/2026
+Last updated: 03/12/2026
 
 ## Table of Contents
 1. [Executive Summary](#executive-summary)
@@ -77,8 +77,8 @@ client = LLMClientFactory.for_command("verification")
 corrected_content, _ = client.verify(content, citation_context, reasoning_context)
 ```
 - **Purpose**: Semantic verification and correction
-- **Model**: GPT-5 for standard verification, GPT-5.5 for critical verification (October 2025)
-- **Parameters**: Temperature=0.2, top_p=0.3 (near-deterministic with minimal creativity)
+- **Model**: GPT-6.2 Sol (`openai/gpt-6.2-sol`) for both `verification` and `verification-heavy`; heavy sends reasoning effort `xhigh` (configured `max`) instead of `medium`
+- **Parameters**: Temperature=0.2, top_p=0.3 are configured but not sent (GPT-6.2 Sol accepts no sampling parameters); reasoning effort is the operative setting
 - **Context**: Can include citation and reasoning reports
 - **Output**: Corrected document with issues fixed
 
@@ -106,7 +106,7 @@ Based on Meta's "Chain-of-Verification Reduces Hallucination in Large Language M
 ### Implementation Philosophy
 - **No Local Parsing**: Trust LLM outputs completely
 - **Four Stages**: Questions → Answers → Verification → Regeneration
-- **Separate Models**: Each stage uses independent LLM instance to avoid bias
+- **Separate Models**: Each stage uses its own LLM client; the answers stage runs on GPT-6.2 Sol and the question, verification and regeneration stages on Claude Sonnet 5.5
 - **Complete Regeneration**: Step 4 regenerates entire document when issues found
 
 ### CoVe Stages
@@ -123,7 +123,7 @@ questions = client_questions.complete(questions_prompt)
   - Party names
   - Legal principles
   - Potential inconsistencies
-- **Model**: Often uses different model than content generation
+- **Model**: Claude Sonnet 5.5 (`cove-questions`); often a different model from the one that generated the content
 
 #### Stage 2: Independent Answering
 ```python
@@ -159,7 +159,7 @@ final_content = client_final.complete(regenerate_prompt)
 | Aspect | Standard Verification | CoVe |
 |--------|----------------------|------|
 | **Stages** | 3 (Pattern, Database, LLM) | 4 (Questions, Answers, Verify, Regenerate) |
-| **Models Used** | 1 (verification model) | 4 (separate for each stage) |
+| **Models Used** | 1 (verification model, GPT-6.2 Sol) | 2 (Sonnet 5.5 for questions, verify, regenerate; GPT-6.2 Sol for answers) |
 | **Citation Check** | Yes (Stage 2) | Indirect (through questions) |
 | **Regeneration** | Inline corrections | Complete regeneration |
 | **Use Trigger** | Default for high-risk commands | --cove flag |
@@ -323,45 +323,47 @@ They do not have an inline `--cove` flag; run CoVe separately via `litassist ver
 
 ## Model Configuration and Parameters
 
-### Verification Model Selection (October 2025)
+### Verification Model Selection (November 2026)
 
 ```yaml
 # Current values from litassist/llm/model_configs.yaml.
 # Historical upgrade notes may mention earlier GPT-5 or Claude model versions;
 # the table below is the active configuration.
+# temperature/top_p are kept as recorded intent but not sent: neither
+# Claude Sonnet 5.5 nor GPT-6.2 Sol accepts them. thinking_effort max is sent as xhigh.
 commands:
   verification:
-    model: openai/gpt-5.5  # Standard verification
+    model: openai/gpt-6.2-sol  # Standard verification
     temperature: 0.2
     top_p: 0.3
     thinking_effort: medium
 
   verification-heavy:
-    model: openai/gpt-5.5  # Critical verification (<1% hallucination rate)
+    model: openai/gpt-6.2-sol  # Critical verification
     temperature: 0.2
     top_p: 0.3
     thinking_effort: max
 
   cove-questions:
-    model: anthropic/claude-sonnet-4.6
+    model: anthropic/claude-sonnet-5.5
     temperature: 0.6  # Creative question generation
     top_p: 0.95
     thinking_effort: low
 
   cove-answers:
-    model: openai/gpt-5.5  # Accurate independent answers
+    model: openai/gpt-6.2-sol  # Accurate independent answers
     temperature: 0.5
     top_p: 0.8
     thinking_effort: high
 
   cove-verify:
-    model: anthropic/claude-sonnet-4.6
+    model: anthropic/claude-sonnet-5.5
     temperature: 0.2  # Deterministic comparison
     top_p: 0.3
     thinking_effort: high
 
   cove-final:
-    model: anthropic/claude-sonnet-4.6
+    model: anthropic/claude-sonnet-5.5
     temperature: 0.2
     top_p: 0.4
     thinking_effort: medium
@@ -369,34 +371,32 @@ commands:
 
 ### Model-Specific Parameter Restrictions
 
-#### OpenAI o3-pro (Reasoning Models)
+#### Claude 5.x and GPT-6.x (every verification key)
 ```python
-# Only these parameters allowed:
-allowed_params = ['max_completion_tokens', 'reasoning_effort']
-# NOT allowed: temperature, top_p, frequency_penalty, etc.
+# Sent: reasoning effort from thinking_effort ("max" is sent as "xhigh"),
+#       verbosity where configured
+# Dropped before the call: temperature, top_p (and top_k for Claude)
 ```
 
 #### Standard Models
-```python
-# Full parameter support:
-params = {
-    'temperature': 0.0,
-    'top_p': 0.2,
-    'max_tokens': 65536,
-    'frequency_penalty': 0.0,
-    'presence_penalty': 0.0
-}
-```
+Sampling-capable models. In the current configuration only Gemini 4 Hydrogen
+(updatefacts, lookup, lookup-irac, lookup-broad) and Grok 4.7
+(brainstorm-unorthodox) have temperature and top_p sent; no verification key uses
+either model.
 
 ### Verification Parameter Strategy
 
-| Verification Type | Temperature | Top_p | Purpose |
+| Verification Type | Config key (standard / heavy) | Reasoning effort sent | Purpose |
 |------------------|-------------|-------|---------|
-| Citation Check | 0.0 | 0.2 | Deterministic validation |
-| Legal Soundness | 0.0 | 0.2 | Consistent analysis |
-| CoVe Questions | 0.3 | 0.5 | Creative question generation |
-| CoVe Answers | 0.0 | 0.2 | Factual responses |
-| CoVe Regeneration | 0.1 | 0.3 | Controlled creativity |
+| LLM Verification | `verification` / `verification-heavy` | medium / xhigh | Citation and legal-accuracy correction |
+| Legal Soundness | `verify-soundness` / `verify-soundness-heavy` | high / xhigh | Soundness analysis |
+| CoVe Questions | `cove-questions` | low | Question generation |
+| CoVe Answers | `cove-answers` / `cove-answers-heavy` | high / xhigh | Independent factual answers |
+| CoVe Regeneration | `cove-final` | medium | Corrected document |
+
+Temperature and top_p are set for these keys in `model_configs.yaml` but not sent:
+every verification key runs on Claude Sonnet 5.5, Claude Opus 5.5 or GPT-6.2 Sol,
+none of which accepts them.
 
 ## Verification Flow Diagrams
 
@@ -467,7 +467,7 @@ Skip Verification
         "prompt": "[FULL PROMPT]",
         "prompt_truncated": "[FIRST 500 CHARS]",
         "response": "[QUESTIONS]",
-        "model": "anthropic/claude-sonnet-4.6",
+        "model": "anthropic/claude-sonnet-5.5",
         "usage": {"total_tokens": 2500}
       },
       "answers": {...},

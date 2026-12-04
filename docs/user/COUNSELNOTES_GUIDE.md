@@ -1,6 +1,6 @@
 # Counsel's Notes Command Guide
 
-Last updated: 08/06/2026
+Last updated: 03/12/2026
 
 The `counselnotes` command provides strategic analysis and tactical insights for legal documents from an advocate's perspective, complementing the neutral analysis provided by the `digest` command.
 
@@ -385,14 +385,13 @@ Comprehensive citation verification includes:
 Advanced users can modify analysis templates in `litassist/prompts/` for specific practice areas. See `docs/user/PROMPTS_README.md` for details.
 
 ### Model Configuration
-The `counselnotes` command uses a preconfigured LLM setup optimised for strategic legal analysis:
-- **Model**: `openai/o3-pro` for advanced reasoning and strategic analysis
+The `counselnotes` command uses a preconfigured LLM setup (the `counselnotes` key in `litassist/llm/model_configs.yaml`):
+- **Model**: `openai/gpt-6.2-sol`, chosen in November 2026 as the newest release in OpenAI's line; no quality evaluation was run
 - **Reasoning Effort**: `high` for comprehensive strategic insights
 - **Verification**: Enabled for automatic citation verification and legal accountability
 
-This configuration requires OpenAI BYOK setup through OpenRouter integrations.
-See `LitAssist_User_Guide.md` > "BYOK Setup" for the required OpenRouter
-dashboard steps.
+All calls go through OpenRouter. If you use your own provider keys (BYOK), see
+`LitAssist_User_Guide.md` > "BYOK Setup" for the OpenRouter dashboard steps.
 
 ## Support and Resources
 

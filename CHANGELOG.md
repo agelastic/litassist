@@ -1,6 +1,6 @@
 # Changelog
 
-Last updated: 14/07/2026
+Last updated: 04/12/2026
 
 All notable changes to LitAssist will be documented in this file.
 
@@ -10,6 +10,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Historical dated sections preserve the model names that were current when those changes shipped. Current model assignments are defined in `litassist/llm/model_configs.yaml`.
 
 ## [Unreleased]
+
+### Changed
+- Model routing moved to the newest model in each vendor line, at a chosen tier, ahead of OpenRouter's
+  removal of `openai/o3-pro` on 11/12/2026: `anthropic/claude-sonnet-5.5` (12 keys),
+  `openai/gpt-6.2-sol` (11), `anthropic/claude-opus-5.5` (4), `google/gemini-4-hydrogen`
+  (4) and `x-ai/grok-4.7` (`brainstorm-unorthodox`). `draft` moves from o3-pro to Opus
+  5.5; `barbrief`, `counselnotes` and `brainstorm-analysis` to GPT-6.2 Sol. The unused
+  `strategy-analysis` key is removed. `caseplan-assessment` and `brainstorm-unorthodox`
+  set `thinking_effort: low`. Claude and GPT keys no longer send temperature/top_p, which
+  those models do not accept. Choices rest on catalogue metadata; no quality evaluation was run.
+- `model_profiles.py` routes GPT-5.6+/6.x ids to the `gpt5.5` family and Claude 5.x ids to
+  the `claude_opus_4_8` family, so reasoning effort is sent and sampling is dropped; the
+  sampling guard test also fails when a configured `thinking_effort` would be dropped.
+- The brainstorm facts-size cap is the smallest input budget of the three stage models.
+- Logged cost includes the provider's charge for calls that run on the account's own
+  provider keys (BYOK). OpenRouter returns `usage.cost` 0 (or only its fee) for those and reports the
+  charge as `cost_details.upstream_inference_cost`; `extract_usage_data` adds the two.
+- P-JUDGE baseline regenerated for the GPT-6.2 Sol judge.
+- Details, live checks and open items: `UPDATES.md`.
 
 ### Added
 - Long-context faithfulness check (P-FAITH). `verify FILE --faithfulness --reference

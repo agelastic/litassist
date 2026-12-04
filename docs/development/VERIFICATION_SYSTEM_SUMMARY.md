@@ -1,5 +1,5 @@
 # LitAssist Verification System - Executive Summary
-Last updated: 03/06/2026
+Last updated: 03/12/2026
 
 ## Quick Reference
 
@@ -13,7 +13,7 @@ Last updated: 03/06/2026
 
 2. **Chain of Verification (CoVe)** (--cove flag)
    - 4 stages: Questions → Answers → Verify → Regenerate
-   - 4 different models (one per stage)
+   - 2 models: Claude Sonnet 5.5 (questions, verify, regenerate) and GPT-6.2 Sol (answers)
    - Complete regeneration when issues found
    - ~15-30 seconds, ~20-40K tokens
 
@@ -24,7 +24,7 @@ Last updated: 03/06/2026
 | **extractfacts** | ✓ Always | ✓ via --cove | Standard (auto) |
 | **strategy** | ✓ Always | ✓ via --cove | Standard (auto) |
 | **draft** | ✓ Always | ✓ via --cove | Standard (auto) |
-| **brainstorm** | ✓ Unorthodox only | ✗ | Auto for unorthodox |
+| **brainstorm** | Citation check on all strategies, plus one bulk plausibility LLM call when any citation is unverified; LLM check of the output with --verify | no | Citation annotation |
 | **verify** | ✓ Modular | ✓ via --cove | All types |
 | **barbrief** | ✗ | ✓ via --cove | None |
 | **counselnotes** | ✗ | ✓ via --cove | None |
@@ -60,26 +60,26 @@ Last updated: 03/06/2026
 
 ```yaml
 # Verification family - sourced from litassist/llm/model_configs.yaml
-verification:          openai/gpt-5.5, temp=0.2, top_p=0.3, thinking_effort=medium
-verification-heavy:    openai/gpt-5.5, temp=0.2, top_p=0.3, thinking_effort=max (<1% hallucination)
-verify-soundness:      anthropic/claude-opus-4.7, temp=0.2, top_p=0.3, thinking_effort=high
-verify-soundness-heavy: openai/gpt-5.5, temp=0.2, top_p=0.3, thinking_effort=max
-verify-reasoning:      anthropic/claude-sonnet-4.6, temp=0.2, top_p=0.3, thinking_effort=high
-verify-reasoning-heavy: openai/gpt-5.5, temp=0.2, top_p=0.3, thinking_effort=max
-cove-questions:        anthropic/claude-sonnet-4.6, temp=0.6, top_p=0.95, thinking_effort=low
-cove-answers:          openai/gpt-5.5, temp=0.5, top_p=0.8, thinking_effort=high
-cove-verify:           anthropic/claude-sonnet-4.6, temp=0.2, top_p=0.3, thinking_effort=high
-cove-final:            anthropic/claude-sonnet-4.6, temp=0.2, top_p=0.4, thinking_effort=medium
-cove-answers-heavy:    openai/gpt-5.5, temp=0.5, top_p=0.8, thinking_effort=max
+verification:          openai/gpt-6.2-sol, thinking_effort=medium
+verification-heavy:    openai/gpt-6.2-sol, thinking_effort=max
+verify-soundness:      anthropic/claude-opus-5.5, thinking_effort=high
+verify-soundness-heavy: openai/gpt-6.2-sol, thinking_effort=max
+verify-reasoning:      anthropic/claude-sonnet-5.5, thinking_effort=high
+verify-reasoning-heavy: openai/gpt-6.2-sol, thinking_effort=max
+cove-questions:        anthropic/claude-sonnet-5.5, thinking_effort=low
+cove-answers:          openai/gpt-6.2-sol, thinking_effort=high
+cove-verify:           anthropic/claude-sonnet-5.5, thinking_effort=high
+cove-final:            anthropic/claude-sonnet-5.5, thinking_effort=medium
+cove-answers-heavy:    openai/gpt-6.2-sol, thinking_effort=max
 ```
 
-**Current-state note**: These values are sourced from `litassist/llm/model_configs.yaml`. Historical upgrade notes in the changelog may mention earlier GPT-5 or Claude Opus versions, but they are not the active configuration.
+**Current-state note**: These values are sourced from `litassist/llm/model_configs.yaml`. Each key there also sets `temperature` and `top_p`; they are kept as recorded intent but not sent, because neither Claude 5.5 nor GPT-6.2 Sol accepts them. `thinking_effort=max` is sent as reasoning effort `xhigh`. Historical upgrade notes in the changelog may mention earlier GPT-5 or Claude Opus versions, but they are not the active configuration.
 
 ### Important Architecture Decisions
 
 1. **No Double Verification**: Commands use EITHER standard OR CoVe, never both
 2. **Trust LLM Output**: No local parsing of LLM responses in CoVe
-3. **Separate Models**: Each CoVe stage uses independent model to avoid bias
+3. **Separate Models**: The CoVe answer stage (GPT-6.2 Sol) runs on a different model from the question, verify and regenerate stages (Claude Sonnet 5.5) to avoid bias
 4. **Full Logging**: Complete prompts and responses logged for legal accountability
 5. **No Fallbacks**: System fails if prompts missing (no hidden defaults)
 
@@ -104,9 +104,8 @@ cove-answers-heavy:    openai/gpt-5.5, temp=0.5, top_p=0.8, thinking_effort=max
 |--------|----------|------|
 | **Time** | 5-10 sec | 15-30 sec |
 | **Tokens** | 5-10K | 20-40K |
-| **Cost** | ~$0.10 | ~$0.40 |
 | **Accuracy** | High | Highest |
-| **Models Used** | 1 | 4 |
+| **Models Used** | 1 | 2 |
 
 ### File Outputs
 
@@ -156,7 +155,7 @@ AI CRITIQUE & VERIFICATION
 1. **CoVe replaces standard verification** - not additional
 2. **High-risk commands always verify** - unless explicitly disabled
 3. **Citation checking is multi-layered** - pattern, database, regeneration
-4. **Each CoVe stage is independent** - different models, no shared context
+4. **Each CoVe stage is independent** - separate calls, no shared context; the answer stage runs on a different model from the other three
 5. **Regeneration is complete** - not patching, full document rewrite
 6. **Australian law focused** - Jade.io primary, AustLII fallback
 7. **All critiques now visible** - AI reasoning appended to output files (2025)
