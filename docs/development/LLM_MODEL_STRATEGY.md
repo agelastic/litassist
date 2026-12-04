@@ -82,18 +82,17 @@ quality evaluation was run (UPDATES.md section 4.2).
 ### Creative Brainstorming (Grok 4.7) -- 1 command
 - brainstorm-unorthodox
 - Temperature 0.8 (sent); `thinking_effort: low`
-- The one key chosen on measured behaviour: on the refusal harness
-  (`test-scripts/test_unorthodox_models.py`, 28/11/2026) it produced 15 parseable
-  strategies in 3/3 trials with no refusals
+- Moved by the newest-in-line rule, then checked on the refusal harness
+  (`test-scripts/test_unorthodox_models.py`, 28/11/2026): 15 parseable
+  strategies in 3/3 trials, no refusals
 - 500,000-token context, $2/$6 per M tokens
 
 ### Cost-Quality Tradeoffs
 
 - No quality evaluation has been run for the current models, so no cost-quality
   tradeoff has been measured
-- Per-call cost depends on reasoning tokens as well as the listed prices; the only
-  per-call cost measurements are for Grok on the refusal harness (UPDATES.md
-  section 4.4)
+- Per-call cost depends on reasoning tokens as well as the listed prices; measured
+  costs are in UPDATES.md sections 4.4, 10.3 and 11
 
 ---
 
@@ -368,7 +367,7 @@ Example:
 - Orthodox: Claude Sonnet 5.5 (thinking_effort: medium; temperature not sent)
 - Unorthodox: Grok 4.7 (temp 0.8, thinking_effort: low)
 - Analysis: GPT-6.2 Sol (thinking_effort: high)
-- Citations in all strategies are checked (no LLM call); LLM verification only with `--verify`
+- Citations in all strategies are checked (plus one bulk plausibility LLM call on the analysis model, GPT-6.2 Sol, when any citation is unverified); LLM verification of the output only with `--verify`
 
 **Enhancement Opportunities**:
 

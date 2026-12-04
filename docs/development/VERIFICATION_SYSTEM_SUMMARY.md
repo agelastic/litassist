@@ -24,7 +24,7 @@ Last updated: 03/12/2026
 | **extractfacts** | ✓ Always | ✓ via --cove | Standard (auto) |
 | **strategy** | ✓ Always | ✓ via --cove | Standard (auto) |
 | **draft** | ✓ Always | ✓ via --cove | Standard (auto) |
-| **brainstorm** | Citation check on all strategies (no LLM call); LLM check with --verify | no | Citation annotation |
+| **brainstorm** | Citation check on all strategies, plus one bulk plausibility LLM call when any citation is unverified; LLM check of the output with --verify | no | Citation annotation |
 | **verify** | ✓ Modular | ✓ via --cove | All types |
 | **barbrief** | ✗ | ✓ via --cove | None |
 | **counselnotes** | ✗ | ✓ via --cove | None |

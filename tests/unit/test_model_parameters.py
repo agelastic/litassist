@@ -257,7 +257,8 @@ class TestClaude4ParameterHandling:
     Opus 4.7+ removed temperature/top_p/top_k (non-default values 400). All
     Claude 4.x (since 4.1) reject temperature and top_p specified together.
     Opus 4.7/4.8 added the extended effort scale low..high..xhigh (the universal
-    "max" maps to xhigh; OpenRouter's reasoning.effort enum has no "max" tier).
+    "max" is sent as xhigh; the catalogue now lists "max", but sending it is
+    untested).
     """
 
     def test_opus_47_strips_sampling(self):
@@ -293,8 +294,8 @@ class TestClaude4ParameterHandling:
         assert "temperature" not in filtered
 
     def test_opus_48_caps_effort_at_xhigh(self):
-        # OpenRouter's reasoning.effort enum tops out at xhigh (no "max" tier), so
-        # the universal "max" must map to xhigh; sending "max" returns HTTP 400.
+        # The universal "max" is sent as xhigh. The catalogue now lists "max"
+        # for this model, but sending it is untested.
         assert convert_thinking_effort("xhigh", "anthropic/claude-opus-4.8") == {
             "reasoning": {"effort": "xhigh"}
         }
@@ -361,7 +362,7 @@ class TestRecentModelParameterMapping:
         assert filtered == {"reasoning": {"effort": "xhigh"}, "verbosity": "high"}
 
     def test_gpt51_caps_at_high(self):
-        # Only GPT-5.5 exposes xhigh; older GPT-5 variants cap to high.
+        # Only the gpt5.5 family exposes xhigh; older GPT-5 variants cap to high.
         assert convert_thinking_effort("xhigh", "openai/gpt-5.1") == {
             "reasoning": {"effort": "high"}
         }

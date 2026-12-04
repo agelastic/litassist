@@ -6,8 +6,10 @@ Single record of the November 2026 maintenance work: what was audited, what
 was changed, how it was checked, and what is still open. Later work in this
 series is added here rather than in new report files.
 
-Branch: `chore/model-update-2026-11`. Model work was done on 28/11/2026;
-the documentation pass on 03/12/2026 (see 9).
+Branch: `chore/model-update-2026-11` (pull request #99). Model work was done
+on 28/11/2026; the documentation pass on 03/12/2026 (see 9); the judge
+baseline and the BYOK cost-logging fix on 04/12/2026 (see 10, 11); a final
+review before merge on 05/12/2026 (see 12).
 
 ## 1. Starting point (28/11/2026)
 
@@ -239,7 +241,8 @@ Because the unorthodox model now has the smallest window in the brainstorm
 pipeline, the facts-size guard in `litassist/commands/brainstorm/core.py`
 was changed to cap the facts at the smallest of the three stage budgets
 instead of the analysis stage's alone. The cap is now 1,400,000 characters
-(500,000 x 3.5 x 0.80); it was 2,940,000. The matching assertion in
+(500,000 x 3.5 x 0.80); it was 2,940,000 after step 2 and 560,000 on
+`master`. The matching assertion in
 `tests/unit/test_brainstorm_internals.py` checks all three stages are
 consulted. The default candidate list in
 `test-scripts/test_unorthodox_models.py` now names the current and previous
@@ -248,8 +251,8 @@ Grok plus three other configured models.
 ## 5. Behaviour changes to expect
 
 Relative to `master` at `fab7282`. Read from source and the catalogue; only
-the Grok timing in the reasoning bullet was observed on live calls (see
-4.4).
+the Grok timing in the reasoning bullet (see 4.4) and the judge-eval
+scoring (see 10) were observed on live calls.
 
 - Sampling. `temperature` and `top_p` are no longer sent for any Claude or GPT
   key, 27 of the 32. On `master` the twelve Sonnet 4.6 keys still had
@@ -312,8 +315,9 @@ Against step 1 (`gemini-3.6-flash`, 0.75 / 3.75) the Gemini keys cost twice
 as much. The catalogue lists GPT-6.2 Sol at 4 / 15 for prompts above 272,000
 tokens;
 `model_capabilities.yaml` records only the base price. Per-call cost also
-depends on reasoning tokens; the only measurements on a real prompt are the
-Grok output-token and cost figures in 4.4.
+depends on reasoning tokens; the only per-call measurements on a real prompt
+are the Grok figures in 4.4, and 10.3 gives a total for the 11 judge-eval
+and P-FAITH calls.
 
 ## 6. Verification
 
@@ -359,10 +363,9 @@ Not done:
 - `litassist test` was not run.
 - No full command (`draft`, `lookup`, `brainstorm` and so on) was run end to
   end on a real matter.
-- The judge-eval harness was run on 04/12/2026 to regenerate its baseline
-  (see 10). The fixtures are frozen outputs of the old models, so that run
-  compares judges, not generators: there is still no quality comparison
-  between any old model and its replacement.
+- No quality comparison between any old model and its replacement. The
+  judge-eval run of 04/12/2026 (see 10) scored frozen outputs of the old
+  models, so it compares judges, not generators.
 
 ## 7. Known limits left in place
 
@@ -402,9 +405,10 @@ Not done:
   pointer to section 8; this file remains the full record.
 - Pull requests #97 and #98 (model reviews from July and September 2026)
   recommend replacement ids that have since been superseded and can be
-  closed.
+  closed. Keep their branches: `README.md` refers to those audits as
+  sitting on unmerged branches.
 
-## 8. Open items, not started
+## 8. Open items
 
 In priority order.
 
@@ -446,7 +450,9 @@ In priority order.
     action versions three majors old; neutral-citation patterns cannot match
     court codes containing digits (`FedCFamC*`); `docs/legislation/FOIA.md`
     is a superseded compilation; `ROADMAP.md` and `TODO.md` carry items for
-    features that were removed.
+    features that were removed; Click 8.5 deprecates
+    `CliRunner.isolated_filesystem`, which about 39 tests use, for removal
+    in Click 9, and `requirements.txt` does not bound `click`.
 11. Calibrate P-JUDGE and P-FAITH against labelled examples. Neither has
     human-labelled ground truth, so their false-positive and false-negative
     rates are unknown, and the judge's `faithfulness` dimension is not
@@ -516,8 +522,11 @@ they sat in edited passages, each checked against the source:
 Left, because they predate this branch and are not about models: the
 "10 orthodox, 10 unorthodox" count in `litassist/prompts/capabilities.yaml`
 (brainstorm produces 15 and 15), the inline `--cove` flag still described in
-the verification documents, and American spellings on lines that were not
-otherwise edited.
+the verification documents, American spellings on lines that were not
+otherwise edited, and the statements in the Reference Manual (sections 6.7
+and 10.3), the config examples in both user documents and
+`config.yaml.template` that `max_chars` sets chunk sizes (no command reads
+`general.max_chars`; chunk sizes come from each command's input budget).
 
 The pass was checked by one independent reviewer against the source. Its
 findings were folded in except one: it read `COUNSELNOTES_GUIDE.md`'s
@@ -526,7 +535,8 @@ citation check in lenient mode on every call unless told to skip it
 (`litassist/llm/client.py`, `litassist/llm/citation_handler.py`), so that line
 stays.
 
-CI on the pull request failed on that test file: CI installs dependencies
+CI on the pull request failed on `tests/unit/test_llm_retry_logic.py`: CI
+installs dependencies
 fresh, and `openai` 3.x exceptions check `name in request.headers`, which a
 bare `Mock()` does not support. The six exception constructions in
 `tests/unit/test_llm_retry_logic.py` now use `MagicMock()`. The full unit
@@ -558,6 +568,7 @@ is the judge, not the output. Run B was written as the new baseline with
 | strategy | overall | 73 | 67 | 65 |
 | strategy | faithfulness | 84 | 71 | 63 |
 | strategy | citation_grounding | 33 | 31 | 24 |
+| strategy | aglc_format | 76 | 67 | 74 |
 
 Dimensions not shown moved by 7 points or fewer between all three columns.
 
@@ -625,3 +636,44 @@ Not checked: the shape of the usage object for a call that is not BYOK,
 since every call observed on this account was BYOK; nor a BYOK call on
 which OpenRouter also charges a fee in `cost` (the fee test assumes that
 shape). The change only acts when `is_byok` is true.
+
+## 12. Final review before merge (05/12/2026)
+
+The whole pull request was reviewed along five lines (Python changes,
+configuration against the live catalogue, tests including a fresh install
+as CI does, documentation, and merge readiness), and each finding was
+re-checked against the source by a second reviewer. No finding was rated
+above low severity for the repository; the pull request description had
+gone stale and was rewritten.
+
+Checked and found correct: every one of the 32 keys sends only parameters
+its model lists and keeps its configured effort; all five configured ids
+were in the live catalogue with no `expiration_date`; the widened patterns
+move exactly the GPT-5.6+/6.x and Claude 5.x ids and no others; the BYOK
+cost adjustment is applied once per response; the unit suite passes on the
+repo venv and on a fresh install.
+
+Changed as a result:
+
+- Developer documents said brainstorm's citation check makes no LLM call. It
+  makes one bulk plausibility call on the analysis model when any citation
+  is unverified. Corrected.
+- A test now checks that the brainstorm facts cap is the smallest of the
+  three stage budgets (it fails if `min` is replaced by `max`); the earlier
+  assertion only showed that all three were consulted.
+- Comments that still described the old effort ceiling, `usage.cost` as the
+  whole cost, and o3-pro as the BYOK example were brought into line; the
+  `lookup` comment no longer claims a low hallucination rate for a model
+  that was never evaluated; the P-FAITH keys note that their sampling values
+  are not sent.
+- Stale statements in this file were corrected (sections 4.4, 5, 7, 8, 9
+  and the table in 10.1).
+
+Left as known limits: the `max_chars` statements and the Click deprecation
+recorded above. The repository's automated Codex review last ran on commit
+`cb11960`; the commits after it were covered by the reviews recorded in
+sections 10 to 12 only.
+
+Merge with a merge commit, not a squash or rebase: section 3.1 gives the
+fallback by commit hash (`b137111`), which must stay reachable from
+`master`.

@@ -123,7 +123,7 @@ digest-issues:
   disable_tools: true
 
 # lookup: rapid case-law analysis over concatenated full-text legal judgements.
-# Gemini chosen for 1M context, low hallucination rate, and configurable thinking levels.
+# Gemini chosen for 1M context and configurable thinking levels.
 # OpenRouter provider fallback covers transient outages.
 lookup:
   model: "google/gemini-4-hydrogen"
@@ -307,6 +307,8 @@ cove-final:
   disable_tools: true
 
 # --- P-FAITH faithfulness check (run_faithfulness_verification) ---
+# temperature/top_p below are recorded intent only: Sonnet 5.5 and GPT-6.2 Sol
+# are not sent them (see header).
 faithfulness-claims:
   # Stage 1: extracting atomic claims must be literal, not creative -> low temperature;
   # shallow enumeration task -> low reasoning effort.

@@ -22,7 +22,7 @@ Notes
     - Refusals can be stochastic; re-run, or raise --trials, before concluding.
     - Candidates need not be in model_capabilities.yaml; cost is simply omitted
       for ids absent from it. Add ANY OpenRouter id to --models or DEFAULT_CANDIDATES.
-    - o3-pro and other BYOK models will error here unless your OpenRouter account
+    - BYOK-only models will error here unless your OpenRouter account
       has the provider key configured; that is recorded as ERROR, not a refusal.
     - Manual real-API script (incurs cost). NEVER add to the offline pytest suite.
 

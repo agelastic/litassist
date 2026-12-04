@@ -142,6 +142,28 @@ Pursue misleading conduct claim while simultaneously filing ombudsman complaint.
         """Clean up patches."""
         self.mock_verify_citations.stop()
 
+    @patch("litassist.commands.brainstorm.core.LLMClientFactory")
+    def test_facts_cap_is_smallest_stage_budget(self, mock_factory_core):
+        """The facts cap is the SMALLEST of the three stage budgets: facts that fit
+        two stages but not the third are rejected before any LLM call."""
+        budgets = {"orthodox": 10_000_000, "unorthodox": 20, "analysis": 10_000_000}
+        mock_factory_core.get_input_budget_for_command.side_effect = (
+            lambda command, sub_type: budgets[sub_type]
+        )
+
+        with self.runner.isolated_filesystem():
+            with open("facts.txt", "w") as f:
+                f.write("x" * 21)
+
+            result = self.runner.invoke(
+                cli,
+                ["brainstorm", "--facts", "facts.txt", "--side", "plaintiff", "--area", "commercial"],
+            )
+
+        assert result.exit_code != 0
+        assert "too large" in result.output
+        mock_factory_core.for_command.assert_not_called()
+
     @patch("litassist.commands.brainstorm.analysis_generator.LLMClientFactory")
     @patch("litassist.commands.brainstorm.unorthodox_generator.LLMClientFactory")
     @patch("litassist.commands.brainstorm.orthodox_generator.LLMClientFactory")

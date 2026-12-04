@@ -34,8 +34,9 @@ def convert_thinking_effort(effort: str, model_name: str) -> dict:
 
     Args:
         effort: Universal effort level (none, minimal, low, medium, high, xhigh,
-            max). xhigh is the provider ceiling for Opus 4.7/4.8 and GPT-5.5, so
-            "max" maps to xhigh there; other families cap xhigh/max to high.
+            max). xhigh is the highest tier sent for the Opus 4.7/4.8 (incl.
+            Claude 5.x) and gpt5.5 (incl. GPT-5.6+/6.x) families, so "max" maps
+            to xhigh there; other families cap xhigh/max to high.
         model_name: Full model identifier (provider/model slug)
 
     Returns:
