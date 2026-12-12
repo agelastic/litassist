@@ -25,6 +25,10 @@ def search_legal_database_via_cse(
         cse_name: Name of the CSE for logging (e.g., "Jade.io", "Comprehensive", "AustLII")
         timeout: Request timeout in seconds
 
+    Raises:
+        Exception: any error from the Custom Search API call is logged and
+        re-raised, so a failed search is not reported as "not found".
+
     Returns:
         Tuple of (success: bool, url: str, snippet: str)
         - success: True if citation is found
@@ -141,6 +145,9 @@ def search_legal_database_via_cse(
                 "error_type": type(e).__name__,
             },
         )
+        # Re-raise so callers treat an API failure (quota, auth, shutdown)
+        # as transient rather than as "citation not found".
+        raise
 
     # Log the search attempt with URL
     save_log(

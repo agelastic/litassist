@@ -1,6 +1,6 @@
 # Changelog
 
-Last updated: 04/12/2026
+Last updated: 13/12/2026
 
 All notable changes to LitAssist will be documented in this file.
 
@@ -31,6 +31,11 @@ Historical dated sections preserve the model names that were current when those 
 - Details, live checks and open items: `UPDATES.md`.
 
 ### Added
+- `test-scripts/claude_search_baseline.py` (manual, real API): records which
+  citations each configured Custom Search engine verifies and the top links for
+  three generic queries, to `outputs/claude_search_baseline_<timestamp>.json`.
+  About 40 queries. Run before 01/01/2027 as the comparison point for the
+  replacement search backend.
 - Long-context faithfulness check (P-FAITH). `verify FILE --faithfulness --reference
   <sources>` checks whether the document's factual claims are grounded in the supplied
   source documents - a failure mode distinct from citation validity.
@@ -97,6 +102,13 @@ Historical dated sections preserve the model names that were current when those 
   complaints tool-assessment.
 
 ### Fixed
+- Citation verification no longer reports a Google Custom Search API failure
+  (quota, revoked key, the 01/01/2027 shutdown) as "Citation not found".
+  `search_legal_database_via_cse` logs the error and re-raises it, so
+  `verify_single_citation` returns its existing transient-failure result and
+  does not cache a negative. On an API error the later CSE engines and the
+  direct AustLII URL check are skipped for that citation, as for any other
+  transient failure.
 - Jina Reader is no longer dispatched to austlii.edu.au URLs. AustLII serves
   Jina's datacentre IPs a Cloudflare challenge on every request (verified
   26/05/2026, reconfirmed 11/06/2026), so each dispatch was a guaranteed-

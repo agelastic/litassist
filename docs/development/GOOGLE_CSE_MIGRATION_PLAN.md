@@ -1,6 +1,6 @@
 # Google Custom Search JSON API -> Vertex AI Search Migration Plan
 
-Last updated: 10/06/2026
+Last updated: 13/12/2026
 
 Status: Validated design (scoping pass 10/06/2026 against official Google docs).
 Not yet implemented. Deadline 01/01/2027.
@@ -210,7 +210,9 @@ Every step has an explicit test gate; a step is not done until its gate passes.
 2. **Spike**: prototype `vertex_site_search` against the Jade
    engine; run the citation-verification regression
    (`test-scripts/test_quality.py` Jade tests) against it and compare hit rate
-   with the current CSE. Also test a throwaway data store with `*.gov.au/*` to
+   with the current CSE. The CSE side of that comparison can be recorded
+   before the shutdown with `test-scripts/claude_search_baseline.py`
+   (added 13/12/2026; writes `outputs/claude_search_baseline_<timestamp>.json`). Also test a throwaway data store with `*.gov.au/*` to
    settle finding 6.
    **Test gate:** hit-rate parity with the live CSE on the same citation set
    (document the two numbers in this file); `*.gov.au/*` verdict recorded.

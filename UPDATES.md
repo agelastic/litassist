@@ -1,6 +1,6 @@
 # LitAssist updates
 
-Last updated: 04/12/2026
+Last updated: 13/12/2026
 
 Single record of the November 2026 maintenance work: what was audited, what
 was changed, how it was checked, and what is still open. Later work in this
@@ -423,9 +423,10 @@ In priority order.
    backend; citation verification falls back only to direct AustLII URLs.
    The migration plan in `docs/development/GOOGLE_CSE_MIGRATION_PLAN.md` has
    not been started.
-3. `litassist/citation/google_cse.py` catches every exception and returns
-   "not found", which `verify.py` then caches. A quota error or the shutdown
-   in item 2 will be reported as an unverifiable citation.
+3. Fixed 13/12/2026: `litassist/citation/google_cse.py` caught every
+   exception and returned "not found", which `verify.py` then cached. It now
+   logs and re-raises, so `verify.py` reports a transient failure and caches
+   nothing.
 4. AustLII fetches were challenged by Cloudflare (HTTP 403) on 28/11/2026 for
    plain `requests` and for `curl_cffi` with both `chrome136` and `chrome`.
    Not yet known whether that is specific to this network.
