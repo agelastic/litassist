@@ -31,7 +31,7 @@ Historical dated sections preserve the model names that were current when those 
 - Details, live checks and open items: `UPDATES.md`.
 
 ### Added
-- `test-scripts/claude_search_baseline.py` (manual, real API): records which
+- `test-scripts/search_baseline.py` (manual, real API): records which
   citations each configured Custom Search engine verifies and the top links for
   three generic queries, to `outputs/claude_search_baseline_<timestamp>.json`.
   About 40 queries. Run before 01/01/2027 as the comparison point for the

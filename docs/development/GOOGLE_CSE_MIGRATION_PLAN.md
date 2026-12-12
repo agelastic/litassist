@@ -211,8 +211,9 @@ Every step has an explicit test gate; a step is not done until its gate passes.
    engine; run the citation-verification regression
    (`test-scripts/test_quality.py` Jade tests) against it and compare hit rate
    with the current CSE. The CSE side of that comparison can be recorded
-   before the shutdown with `test-scripts/claude_search_baseline.py`
-   (added 13/12/2026; writes `outputs/claude_search_baseline_<timestamp>.json`). Also test a throwaway data store with `*.gov.au/*` to
+   before the shutdown with `test-scripts/search_baseline.py`
+   (added 13/12/2026; writes `outputs/claude_search_baseline_<timestamp>.json`).
+   Also test a throwaway data store with `*.gov.au/*` to
    settle finding 6.
    **Test gate:** hit-rate parity with the live CSE on the same citation set
    (document the two numbers in this file); `*.gov.au/*` verdict recorded.
