@@ -2,6 +2,7 @@
 Simple tests for citation verification functionality.
 """
 
+import pytest
 from unittest.mock import Mock, patch
 from litassist.citation_patterns import extract_citations
 from litassist.citation.google_cse import search_legal_database_via_cse
@@ -127,6 +128,28 @@ class TestCitationVerificationBasic:
         success, url, snippet = search_legal_database_via_cse("[2099] FCA 999")
         assert success is False
 
+    @patch("litassist.citation.google_cse.get_config")
+    @patch("googleapiclient.discovery.build")
+    def test_cse_api_error_is_raised_not_reported_as_not_found(
+        self, mock_build, mock_get_config
+    ):
+        # Regression: an API error (quota, revoked key, API shutdown) used to
+        # be swallowed and returned as (False, "", ""), indistinguishable from
+        # "citation not found".
+        mock_config = Mock()
+        mock_config.g_key = "test_key"
+        mock_config.cse_id = "test_cse_id"
+        mock_get_config.return_value = mock_config
+
+        mock_service = Mock()
+        mock_build.return_value = mock_service
+        mock_service.cse.return_value.list.return_value.execute.side_effect = (
+            RuntimeError("403 Custom Search JSON API is not available")
+        )
+
+        with pytest.raises(RuntimeError):
+            search_legal_database_via_cse("[2099] FCA 999")
+
 
 class TestCitationVerificationExistenceChecks:
     """Regression tests: legislation and international citations must require
@@ -234,6 +257,41 @@ class TestCitationVerificationExistenceChecks:
         )
         exists2, _, _, _ = verify_single_citation("[2099] FCA 999")
         assert exists2 is True
+
+    @patch("litassist.citation.verify.verify_via_austlii_direct")
+    @patch("litassist.citation.google_cse.get_config")
+    @patch("googleapiclient.discovery.build")
+    @patch("litassist.citation.verify.get_config")
+    def test_cse_api_error_reaches_verify_as_transient(
+        self, mock_get_config, mock_build, mock_cse_get_config, mock_austlii
+    ):
+        # End to end: an API error inside the CSE call must surface as a
+        # transient failure in verify_single_citation and must not be cached
+        # as "Citation not found in online databases".
+        self._clear_cache()
+        mock_config = Mock()
+        mock_config.g_key = "test_key"
+        mock_config.cse_id = "test_cse"
+        mock_config.cse_id_comprehensive = None
+        mock_config.cse_id_austlii = None
+        mock_get_config.return_value = mock_config
+        mock_cse_get_config.return_value = mock_config
+
+        mock_service = Mock()
+        mock_build.return_value = mock_service
+        mock_service.cse.return_value.list.return_value.execute.side_effect = (
+            RuntimeError("403 Custom Search JSON API is not available")
+        )
+
+        from litassist.citation.verify import verify_single_citation
+        from litassist.citation.cache import _citation_cache
+
+        exists, _, reason, _ = verify_single_citation("[2099] FCA 999")
+        assert exists is False
+        assert "transient" in reason.lower(), reason
+        assert "not found" not in reason.lower(), reason
+        assert "[2099] FCA 999" not in _citation_cache
+        mock_austlii.assert_not_called()
 
     @patch("litassist.citation.verify.verify_via_austlii_direct")
     @patch("litassist.citation.verify.search_legal_database_via_cse")
