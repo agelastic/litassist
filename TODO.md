@@ -1,6 +1,6 @@
 # LitAssist Development TODO
 
-Last updated: 13/12/2026
+Last updated: 30/12/2026
 
 **Note:** Strategic feature planning (litigation support, advisory capabilities, new commands) is now in [ROADMAP.md](ROADMAP.md). This file focuses on bugs, technical debt, and code quality improvements.
 
@@ -51,6 +51,25 @@ the C1/C2 items below. Full re-sequence rationale in ROADMAP Phase 2 + Next Step
 - [ ] **Known limitation: AustLII PDF paths are Cloudflare-blocked**: AustLII serves PDFs behind a strict Cloudflare policy that returns "Just a moment..." challenge body (HTTP 403, `cf-mitigated: challenge`) to every Python transport tested on 26/05/2026: requests with Chrome 91/136 UAs, curl_cffi with chrome116/120/131/136 profiles, curl_cffi with HTML-warmup cookies + Referer, Jina (datacentre IPs also challenged), Playwright vanilla, Playwright + playwright_stealth (16 attempts with fresh-context-per-fetch, multiple PDFs), patchright (CDP-leak-patched Chrome 148), nodriver (custom CDP transport), and Camoufox (custom Firefox with C++ stealth patches). The user's own real Chrome browser also shows the Cloudflare banner. The block is server-side and per-URL-extension: HTML siblings at the same paths pass curl_cffi cleanly. Mitigation already implemented (26/05/2026): the fetcher detects `austlii.edu.au` PDF URLs and rewrites to the `.html` sibling before the HTTP fetch (`litassist/commands/lookup/fetchers.py` `_fetch_url_content`). Recovery rates per empirical test: full article HTML (CanterLawRw, MelbULawRw patterns) returns 70-110KB of clean text; stub HTML (VUWLawRw 2016/2020, AukULawRw 1992 patterns) returns ~1KB containing the full Australian citation but no article body; bill_em PDFs have no HTML sibling and 404. If a paid Cloudflare-bypass service (ScrapingBee/ZenRows/Bright Data Web Unlocker) is later judged worth the cost, integrate as a new transport in the chain after curl_cffi but before Jina. Diagnostic scripts that produced this evidence: `/tmp/austlii_diag.py`, `/tmp/playwright_test*.py`, `/tmp/stealth_compare.py`, `/tmp/camoufox_test.py` (regenerate from the 26/05/2026 conversation if needed).
 
 ## Critical Bugs to Fix [HIGH PRIORITY]
+
+### CSE citation matcher verifies fabricated authorised-report citations [OPEN]
+Found 30/12/2026 by `test-scripts/search_baseline.py`: the AustLII CSE
+"verified" the fabricated `(2097) 999 CLR 1`. The result was a 1982 Adelaide
+Law Review PDF whose snippet contained a section sign and "2097", "CLR" and the digit "1".
+component fallback in `search_legal_database_via_cse`
+(`litassist/citation/google_cse.py`) checks only that the year, series and
+page appear as substrings of title + snippet; it ignores the volume and does
+not match whole numbers. The offline format check passes the citation, and
+`verify_single_citation` reaches the AustLII engine after Jade and
+comprehensive miss, so the citation is reported as verified. Predates the
+CSE failure fix in PR 100. Fix to consider: require the volume as well, and
+match year, volume and page as whole numbers (for example as the
+"(year) volume series page" sequence). The same matcher should carry over to
+the Vertex backend, so fix it before the parity check in
+`docs/development/GOOGLE_CSE_MIGRATION_PLAN.md` (Cutover step 2), and count
+zero fabricated verifications as part of parity. Baseline on 30/12/2026:
+Jade 8/8 real and 0/3 fabricated; AustLII 7/8 real (missed the Evidence Act)
+and 1/3 fabricated; comprehensive 2/8 real and 0/3 fabricated; no errors.
 
 ### Citation content retrieval: authorised-report citations [FOLLOW-UP]
 Verified-real authorised-report citations (e.g. `(1999) 201 CLR 1`) fail the
