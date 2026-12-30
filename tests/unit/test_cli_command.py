@@ -80,6 +80,10 @@ class TestBYOKReminder:
         the model id and at least the `draft` command name."""
         from litassist import cli
 
+        # The live set is empty since o3-pro left model_configs.yaml; the
+        # reminder logic is still exercised with a stand-in entry.
+        monkeypatch.setattr(cli, "BYOK_REQUIRED_MODELS", {"openai/o3-pro"})
+
         _stub_auth_and_catalogue(
             monkeypatch,
             ["openai/o3-pro", "anthropic/claude-sonnet-4.6"],
@@ -141,6 +145,10 @@ class TestBYOKReminder:
         (overwriting instead of appending), which the single-model
         tests above would not catch."""
         from litassist import cli
+
+        # The live set is empty since o3-pro left model_configs.yaml; the
+        # reminder logic is still exercised with a stand-in entry.
+        monkeypatch.setattr(cli, "BYOK_REQUIRED_MODELS", {"openai/o3-pro"})
 
         _stub_auth_and_catalogue(monkeypatch, ["openai/o3-pro"])
         monkeypatch.setattr(
