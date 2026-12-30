@@ -55,8 +55,8 @@ the C1/C2 items below. Full re-sequence rationale in ROADMAP Phase 2 + Next Step
 ### CSE citation matcher verifies fabricated authorised-report citations [OPEN]
 Found 30/12/2026 by `test-scripts/search_baseline.py`: the AustLII CSE
 "verified" the fabricated `(2097) 999 CLR 1`. The result was a 1982 Adelaide
-Law Review PDF whose snippet contained a section sign and "2097", "CLR" and the digit "1".
-component fallback in `search_legal_database_via_cse`
+Law Review PDF whose snippet contained a section sign and "2097", "CLR"
+and the digit "1". The component fallback in `search_legal_database_via_cse`
 (`litassist/citation/google_cse.py`) checks only that the year, series and
 page appear as substrings of title + snippet; it ignores the volume and does
 not match whole numbers. The offline format check passes the citation, and
