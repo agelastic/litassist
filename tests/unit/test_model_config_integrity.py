@@ -47,3 +47,23 @@ def test_every_configured_model_matches_a_known_family():
         "Model identifiers do not match any MODEL_PATTERNS regex (typo or "
         f"missing pattern): {unrouted}"
     )
+
+
+def test_opus_5_commands_set_thinking_effort():
+    """
+    Every command on a Claude Opus 5.x model must set thinking_effort.
+
+    Opus 5.5 defaults to medium effort when none is sent, one level below
+    earlier Opus models (Anthropic effort docs), so an omitted effort silently
+    lowers reasoning depth after a model swap.
+    """
+    configs = LLMClientFactory.list_configurations()
+    unset = [
+        command
+        for command, cfg in configs.items()
+        if str(cfg.get("model", "")).startswith("anthropic/claude-opus-5")
+        and not cfg.get("thinking_effort")
+    ]
+    assert not unset, (
+        f"Opus 5.x commands without thinking_effort: {sorted(unset)}"
+    )

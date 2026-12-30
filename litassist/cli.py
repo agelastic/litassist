@@ -20,11 +20,9 @@ from litassist.commands import register_commands
 # after confirming on the model's OpenRouter page. Removing an entry is
 # cheap (the reminder just stops printing). Each entry below has a
 # one-line rationale per CLAUDE.md's constant-rationale rule.
-BYOK_REQUIRED_MODELS = {
-    # openai/o3-pro: BYOK-required per https://openrouter.ai/openai/o3-pro
-    # (model page lists "Bring your own key" as the only access path).
-    "openai/o3-pro",
-}
+# Empty since 30/12/2026: openai/o3-pro, the only entry, is no longer
+# configured for any command (retired from model_configs.yaml).
+BYOK_REQUIRED_MODELS: set[str] = set()
 
 # Config is loaded lazily inside command handlers (see `cli` below) so that
 # `--help`, command discovery and tab-completion still work when the user has

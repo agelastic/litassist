@@ -102,6 +102,16 @@ Historical dated sections preserve the model names that were current when those 
   complaints tool-assessment.
 
 ### Fixed
+- `LLMClient.complete` raises when a model declines to respond
+  (OpenRouter `finish_reason` `content_filter`, or the provider's
+  `native_finish_reason` `refusal`). Anthropic returns refusals as HTTP 200
+  with stop_reason `refusal`; these were returned as normal, often empty,
+  completions.
+- `caseplan` sets `thinking_effort: high`. It sent no effort, and Opus 5.5
+  defaults to medium, one level below the Opus 4.7 default it ran on before.
+  A unit test now requires an explicit effort on every Opus 5.x command.
+- `BYOK_REQUIRED_MODELS` in `cli.py` is empty: its only entry, `openai/o3-pro`,
+  is no longer configured.
 - Citation verification no longer reports a Google Custom Search API failure
   (quota, revoked key, the 01/01/2027 shutdown) as "Citation not found".
   `search_legal_database_via_cse` logs the error and re-raises it, so

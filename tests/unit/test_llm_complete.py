@@ -228,6 +228,40 @@ class TestLLMClientComplete:
         )
 
     @patch("litassist.config.CONFIG")
+    @patch("litassist.llm.client.execute_api_call_with_retry")
+    def test_complete_raises_on_refusal(self, mock_execute, mock_config):
+        # Regression: a refusal (OpenRouter finish_reason 'content_filter', or
+        # the provider's native 'refusal') was returned as a normal, often
+        # empty, completion.
+        import pytest
+
+        mock_config.or_key = "test_key"
+
+        for finish_reason, native in (("content_filter", None), ("stop", "refusal")):
+            mock_response = Mock()
+            mock_response.choices = [Mock()]
+            mock_response.choices[0].message = Mock(content="", tool_calls=None)
+            mock_response.choices[0].finish_reason = finish_reason
+            mock_response.choices[0].native_finish_reason = native
+            mock_response.choices[0].error = None
+            mock_response.usage = Mock(
+                total_tokens=60,
+                prompt_tokens=50,
+                completion_tokens=10,
+                model_dump=lambda: {
+                    "total_tokens": 60,
+                    "prompt_tokens": 50,
+                    "completion_tokens": 10,
+                },
+            )
+            mock_execute.return_value = mock_response
+
+            client = LLMClient(model="anthropic/claude-opus-5.5")
+            with pytest.raises(Exception) as excinfo:
+                client.complete([{"role": "user", "content": "Prompt"}])
+            assert "declined" in str(excinfo.value).lower(), str(excinfo.value)
+
+    @patch("litassist.config.CONFIG")
     @patch("litassist.logging.save_log")
     @patch("litassist.llm.client.execute_api_call_with_retry")
     def test_complete_with_verification_enabled(

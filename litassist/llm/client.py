@@ -423,6 +423,23 @@ class LLMClient(LLMVerificationMixin):
                     "Increase max_tokens / output budget or shorten the prompt."
                 )
 
+            # Surface refusals as errors. Anthropic returns a refusal as HTTP
+            # 200 with stop_reason "refusal"; OpenRouter normalises
+            # finish_reason to stop/length/tool_calls/content_filter/error and
+            # keeps the provider's value in native_finish_reason. Without this
+            # check an empty or partial refusal is returned as a normal answer.
+            if hasattr(response, "choices") and response.choices:
+                choice = response.choices[0]
+                finish_reason = getattr(choice, "finish_reason", None)
+                native_finish_reason = getattr(choice, "native_finish_reason", None)
+                if finish_reason == "content_filter" or native_finish_reason == "refusal":
+                    raise Exception(
+                        f"Model {self.model} declined to respond "
+                        f"(finish_reason={finish_reason!r}, "
+                        f"native_finish_reason={native_finish_reason!r}). "
+                        "Rephrase the request or use another model for this command."
+                    )
+
             # Validate response structure before accessing
             if not response:
                 raise Exception("Empty response from API")

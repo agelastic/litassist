@@ -242,9 +242,12 @@ barbrief:
 caseplan:
   # Full-plan generation uses Opus for heavier strategic reasoning; the cheaper
   # caseplan-assessment sub-type below stays on Sonnet for rapid scoping.
+  # Effort is set explicitly: Opus 5.5 defaults to medium when none is sent,
+  # one level below the high default of Opus 4.7, which this key used before.
   model: "anthropic/claude-opus-5.5"
   temperature: 0.7
   top_p: 0.95
+  thinking_effort: "high"
   enforce_citations: false
   disable_tools: true
 
