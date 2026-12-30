@@ -12,6 +12,18 @@ from litassist.logging import save_log
 from litassist.config import get_config
 from .trust import is_trusted_legal_host
 
+# Google client errors (googleapiclient HttpError) include the request URI,
+# which carries the API key as a query parameter.
+_KEY_PARAM = re.compile(r"([?&]key=)[^&\s\"'>]+")
+
+
+def _redact_api_key(text: str, api_key: str | None) -> str:
+    """Remove the API key from text that may contain a request URI."""
+    text = _KEY_PARAM.sub(r"\1REDACTED", text)
+    if isinstance(api_key, str) and api_key:
+        text = text.replace(api_key, "REDACTED")
+    return text
+
 
 def search_legal_database_via_cse(
     citation: str, cse_id: str = None, cse_name: str = "Jade.io", timeout: int = 10
@@ -25,6 +37,11 @@ def search_legal_database_via_cse(
         cse_name: Name of the CSE for logging (e.g., "Jade.io", "Comprehensive", "AustLII")
         timeout: Request timeout in seconds
 
+    Raises:
+        RuntimeError: any error from the Custom Search API call is logged and
+        raised with the API key redacted, so a failed search is not reported
+        as "not found".
+
     Returns:
         Tuple of (success: bool, url: str, snippet: str)
         - success: True if citation is found
@@ -32,11 +49,13 @@ def search_legal_database_via_cse(
         - snippet: Text snippet from search result (empty if not found)
     """
     start_time = time.time()
+    api_key = None
 
     try:
         from googleapiclient.discovery import build
 
         config = get_config()
+        api_key = config.g_key
 
         # Use specified CSE or default to Jade CSE
         if cse_id is None:
@@ -129,18 +148,23 @@ def search_legal_database_via_cse(
                         break
 
     except Exception as e:
-        success = False
-        found_url = ""
-        found_snippet = ""
+        error_text = _redact_api_key(str(e), api_key)
         save_log(
             "google_cse_search_error",
             {
                 "citation": citation,
                 "cse_name": cse_name,
-                "error": str(e),
+                "error": error_text,
                 "error_type": type(e).__name__,
             },
         )
+        # Raise so callers treat an API failure (quota, auth, shutdown) as
+        # transient rather than as "citation not found". The message is
+        # redacted and the original exception is not chained, because callers
+        # put the message into reports and LLM prompts.
+        raise RuntimeError(
+            f"{cse_name} search failed: {type(e).__name__}: {error_text}"
+        ) from None
 
     # Log the search attempt with URL
     save_log(
