@@ -1,6 +1,6 @@
 # Changelog
 
-Last updated: 13/12/2026
+Last updated: 30/12/2026
 
 All notable changes to LitAssist will be documented in this file.
 
@@ -108,7 +108,10 @@ Historical dated sections preserve the model names that were current when those 
   `verify_single_citation` returns its existing transient-failure result and
   does not cache a negative. On an API error the later CSE engines and the
   direct AustLII URL check are skipped for that citation, as for any other
-  transient failure.
+  transient failure. The raised error and the `google_cse_search_error` log
+  entry have the API key redacted: Google client errors include the request
+  URI, which carries the key, and the failure reason reaches reports and
+  LLM prompts (for example brainstorm's citation annotations).
 - Jina Reader is no longer dispatched to austlii.edu.au URLs. AustLII serves
   Jina's datacentre IPs a Cloudflare challenge on every request (verified
   26/05/2026, reconfirmed 11/06/2026), so each dispatch was a guaranteed-

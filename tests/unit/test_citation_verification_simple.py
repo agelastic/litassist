@@ -150,6 +150,39 @@ class TestCitationVerificationBasic:
         with pytest.raises(RuntimeError):
             search_legal_database_via_cse("[2099] FCA 999")
 
+    @patch("litassist.citation.google_cse.save_log")
+    @patch("litassist.citation.google_cse.get_config")
+    @patch("googleapiclient.discovery.build")
+    def test_cse_api_error_does_not_expose_api_key(
+        self, mock_build, mock_get_config, mock_save_log
+    ):
+        # googleapiclient HttpError text includes the request URI, which
+        # carries the API key. The raised message and the log entry must not.
+        mock_config = Mock()
+        mock_config.g_key = "AIzaSECRETKEY123"
+        mock_config.cse_id = "test_cse_id"
+        mock_get_config.return_value = mock_config
+
+        mock_service = Mock()
+        mock_build.return_value = mock_service
+        mock_service.cse.return_value.list.return_value.execute.side_effect = (
+            RuntimeError(
+                "<HttpError 403 when requesting https://customsearch.googleapis.com"
+                "/customsearch/v1?q=x&cx=test_cse_id&key=AIzaSECRETKEY123&alt=json"
+                ' returned "Quota exceeded">'
+            )
+        )
+
+        with pytest.raises(RuntimeError) as excinfo:
+            search_legal_database_via_cse("[2099] FCA 999")
+
+        assert "AIzaSECRETKEY123" not in str(excinfo.value)
+        assert "Quota exceeded" in str(excinfo.value)
+        assert excinfo.value.__cause__ is None
+        assert excinfo.value.__suppress_context__ is True
+        for call in mock_save_log.call_args_list:
+            assert "AIzaSECRETKEY123" not in str(call)
+
 
 class TestCitationVerificationExistenceChecks:
     """Regression tests: legislation and international citations must require
