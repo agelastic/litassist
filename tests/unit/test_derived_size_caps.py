@@ -3,8 +3,9 @@ Tests for size-cap derivation from model context windows.
 
 These tests anchor the contract between the capability infrastructure
 (`LLMClientFactory.get_context_window_for_command` →
-`get_input_budget_for_command`) and draft's size preflight, which
-computes char budgets from token windows via the same arithmetic.
+`get_input_budget_for_command`), draft's size preflight and digest's
+chunk sizing, which compute char budgets from token windows via the same
+arithmetic.
 """
 
 from unittest.mock import patch
@@ -12,6 +13,7 @@ from unittest.mock import patch
 import pytest
 from click.testing import CliRunner
 
+from litassist.commands.digest.chunker import determine_chunk_size
 from litassist.commands.draft.core import draft
 
 
@@ -119,6 +121,23 @@ class TestDraftPreflight:
         assert result.exit_code != 0
         assert "exceeds the safe input budget" in result.output
         assert not complete.called
+
+
+@pytest.mark.unit
+@pytest.mark.offline
+class TestDigestChunkSize:
+    """Digest chunks take 35% of the routed model's window
+    (chars = window_tokens * 3.5 * 0.35)."""
+
+    def test_chunk_size_is_35_percent_of_window(self):
+        # 1_000_000 tokens: product is exact in floating point, unlike
+        # 100_000, where int() truncates to 122_499.
+        with patch(
+            "litassist.commands.digest.chunker."
+            "LLMClientFactory.get_context_window_for_command",
+            return_value=1_000_000,
+        ):
+            assert determine_chunk_size("digest", "summary") == 1_225_000
 
 
 @pytest.mark.unit

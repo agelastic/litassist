@@ -528,15 +528,9 @@ class LLMClient(LLMVerificationMixin):
 
                     # Display success message for fully verified retries
                     if not retry_issues:
-                        try:
-                            all_verified_msg = PROMPTS.get(
-                                "warnings.all_citations_verified"
-                            )
-                        except (KeyError, ValueError):
-                            all_verified_msg = success_message(
-                                "Retry successful: All citations verified"
-                            )
-                        print(all_verified_msg)
+                        print(
+                            success_message("Retry successful: All citations verified")
+                        )
 
                 except CitationVerificationError as retry_error:
                     # Both attempts failed - this is a critical error

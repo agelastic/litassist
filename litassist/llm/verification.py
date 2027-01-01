@@ -151,87 +151,29 @@ class LLMVerificationMixin:
             blocking_errors = format_errors + existence_errors + verification_errors
 
             if blocking_errors:
-                # Build categorized error message using templates
-                categorized_issues = ""
+                # Build categorized error message
+                error_msg = "[CRITICAL] Citation verification failed:\n\n"
 
-                try:
-                    if existence_errors:
-                        categorized_issues += (
-                            PROMPTS.get("warnings.citation_not_found_header") + "\n"
-                        )
-                        for citation, reason in existence_errors:
-                            categorized_issues += (
-                                PROMPTS.get(
-                                    "warnings.citation_error_item",
-                                    citation=citation,
-                                    reason=reason,
-                                )
-                                + "\n"
-                            )
-                        categorized_issues += "\n"
+                if existence_errors:
+                    error_msg += "[NOT FOUND] CASES NOT FOUND IN DATABASE:\n"
+                    for citation, reason in existence_errors:
+                        error_msg += f"   * {citation}\n     -> {reason}\n"
+                    error_msg += "\n"
 
-                    if format_errors:
-                        categorized_issues += (
-                            PROMPTS.get("warnings.citation_format_issues_header") + "\n"
-                        )
-                        for citation, reason in format_errors:
-                            categorized_issues += (
-                                PROMPTS.get(
-                                    "warnings.citation_error_item",
-                                    citation=citation,
-                                    reason=reason,
-                                )
-                                + "\n"
-                            )
-                        categorized_issues += "\n"
+                if format_errors:
+                    error_msg += "[WARNING] CITATION FORMAT ISSUES:\n"
+                    for citation, reason in format_errors:
+                        error_msg += f"   * {citation}\n     -> {reason}\n"
+                    error_msg += "\n"
 
-                    if verification_errors:
-                        categorized_issues += (
-                            PROMPTS.get(
-                                "warnings.citation_verification_problems_header"
-                            )
-                            + "\n"
-                        )
-                        for citation, reason in verification_errors:
-                            categorized_issues += (
-                                PROMPTS.get(
-                                    "warnings.citation_error_item",
-                                    citation=citation,
-                                    reason=reason,
-                                )
-                                + "\n"
-                            )
-                        categorized_issues += "\n"
+                if verification_errors:
+                    error_msg += "[VERIFICATION] VERIFICATION PROBLEMS:\n"
+                    for citation, reason in verification_errors:
+                        error_msg += f"   * {citation}\n     -> {reason}\n"
+                    error_msg += "\n"
 
-                    error_msg = PROMPTS.get(
-                        "warnings.citation_verification_failed",
-                        categorized_issues=categorized_issues.rstrip(),
-                    )
-
-                except (KeyError, ValueError):
-                    # Fallback to hardcoded if templates not available
-                    error_msg = "[CRITICAL] Citation verification failed:\n\n"
-
-                    if existence_errors:
-                        error_msg += "[NOT FOUND] CASES NOT FOUND IN DATABASE:\n"
-                        for citation, reason in existence_errors:
-                            error_msg += f"   * {citation}\n     -> {reason}\n"
-                        error_msg += "\n"
-
-                    if format_errors:
-                        error_msg += "[WARNING] CITATION FORMAT ISSUES:\n"
-                        for citation, reason in format_errors:
-                            error_msg += f"   * {citation}\n     -> {reason}\n"
-                        error_msg += "\n"
-
-                    if verification_errors:
-                        error_msg += "[VERIFICATION] VERIFICATION PROBLEMS:\n"
-                        for citation, reason in verification_errors:
-                            error_msg += f"   * {citation}\n     -> {reason}\n"
-                        error_msg += "\n"
-
-                    error_msg += "[ACTION REQUIRED] These citations appear to be AI hallucinations.\n"
-                    error_msg += "   Remove these citations and regenerate, or verify them independently."
+                error_msg += "[ACTION REQUIRED] These citations appear to be AI hallucinations.\n"
+                error_msg += "   Remove these citations and regenerate, or verify them independently."
 
                 raise CitationVerificationError(error_msg)
 
