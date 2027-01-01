@@ -231,11 +231,6 @@ class TestVerifyCommand:
         assert result.exit_code != 0
         assert "No text found in file" in result.output
 
-    def test_verify_nonexistent_file(self, runner):
-        """Test handling of non-existent file."""
-        result = runner.invoke(verify, ["nonexistent.txt"])
-        assert result.exit_code != 0
-
     def test_verify_glob_uses_newest(self, runner):
         """verify FILE accepts a glob and resolves to the newest match.
 

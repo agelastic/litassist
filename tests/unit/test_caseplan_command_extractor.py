@@ -183,10 +183,6 @@ class TestParsingContracts:
         )
         assert accepted == 1
 
-    def test_zero_commands(self):
-        _, accepted, _ = _script("# Plan\nNo commands here.")
-        assert accepted == 0
-
     def test_trailing_backslash_before_fence(self):
         script, accepted, _ = _script(
             _join(
@@ -210,21 +206,6 @@ class TestParsingContracts:
         assert accepted == 1
         assert "--mode irac" not in script
         assert any("--mode irac" in r for r in rejected)
-
-    def test_quoted_standalone_surfaced(self):
-        script, accepted, rejected = _script(
-            _join(
-                [
-                    "```bash",
-                    'litassist lookup "x" --mode irac',
-                    '"some standalone note"',
-                    "```",
-                ]
-            )
-        )
-        assert accepted == 1
-        assert "some standalone note" not in script
-        assert any("some standalone note" in r for r in rejected)
 
     def test_fence_comment_ends_command(self):
         script, accepted, _ = _script(

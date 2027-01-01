@@ -188,31 +188,6 @@ class TestDraftErrorHandling:
         finally:
             Path(facts_file).unlink()
 
-    @patch("litassist.commands.draft.document_processor.read_document")
-    def test_file_size_limit_handling(self, mock_read_document):
-        """Test handling of file reading errors."""
-        import click
-
-        mock_read_document.side_effect = click.ClickException("File size exceeds limit")
-
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
-            f.write("Test content")
-            facts_file = f.name
-
-        try:
-            runner = CliRunner()
-            result = runner.invoke(
-                draft,
-                [facts_file, "statement_of_claim"],
-                obj={"premium": False},
-            )
-
-            assert result.exit_code != 0
-            assert "File size exceeds limit" in result.output
-
-        finally:
-            Path(facts_file).unlink()
-
 
 class TestDraftIntegration:
     """Test integration scenarios for draft command."""

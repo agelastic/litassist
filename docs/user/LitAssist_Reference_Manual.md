@@ -2465,7 +2465,6 @@ This ensures consistency across commands and simplifies maintenance.
 | `base.yaml` | Australian law context, anti-injection, anti-hallucination, date handling |
 | `formats.yaml` | Output format templates (10-heading, IRAC, chronological, etc.) |
 | `documents.yaml` | Legal document type templates |
-| `warnings.yaml` | Validation and warning messages |
 | `lookup.yaml` | Case law research prompts |
 | `processing.yaml` | Document processing prompts |
 | `strategies.yaml` | Strategy generation prompts |

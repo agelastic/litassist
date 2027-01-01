@@ -3,10 +3,9 @@ Tests for size-cap derivation from model context windows.
 
 These tests anchor the contract between the capability infrastructure
 (`LLMClientFactory.get_context_window_for_command` →
-`get_input_budget_for_command`) and the per-command size enforcement
-points (draft preflight, digest chunker). Both anchor points compute
-char budgets from token windows via the same arithmetic, so they share
-this test module.
+`get_input_budget_for_command`), draft's size preflight and digest's
+chunk sizing, which compute char budgets from token windows via the same
+arithmetic.
 """
 
 from unittest.mock import patch
@@ -127,33 +126,18 @@ class TestDraftPreflight:
 @pytest.mark.unit
 @pytest.mark.offline
 class TestDigestChunkSize:
-    """`determine_chunk_size` must equal
-    `int(window_tokens * 3.5 * CHUNK_FRACTION_OF_WINDOW)`.
+    """Digest chunks take 35% of the routed model's window
+    (chars = window_tokens * 3.5 * 0.35)."""
 
-    Monkeypatches the underlying capability lookup so the formula is
-    tested against a known token count, not whatever the current digest
-    model happens to be. CHUNK_FRACTION_OF_WINDOW lives in
-    `litassist/commands/digest/chunker.py`; if that constant changes
-    this test fails loudly, prompting an update to whichever rationale
-    comment moved.
-    """
-
-    def test_sub_type_propagates_to_capability_lookup(self):
-        """The sub_type argument flows through to the underlying
-        get_context_window_for_command call so digest-summary and
-        digest-issues can use different models if the user routes them
-        differently in model_configs.yaml."""
-        from litassist.commands.digest import chunker  # noqa: F401
-
+    def test_chunk_size_is_35_percent_of_window(self):
+        # 1_000_000 tokens: product is exact in floating point, unlike
+        # 100_000, where int() truncates to 122_499.
         with patch(
             "litassist.commands.digest.chunker."
-            "LLMClientFactory.get_context_window_for_command"
-        ) as mock_window:
-            mock_window.return_value = 100_000
-            determine_chunk_size("digest", "summary")
-            determine_chunk_size("digest", "issues")
-            assert mock_window.call_args_list[0][0] == ("digest", "summary")
-            assert mock_window.call_args_list[1][0] == ("digest", "issues")
+            "LLMClientFactory.get_context_window_for_command",
+            return_value=1_000_000,
+        ):
+            assert determine_chunk_size("digest", "summary") == 1_225_000
 
 
 @pytest.mark.unit

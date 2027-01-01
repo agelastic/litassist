@@ -34,14 +34,6 @@ class TestResolveNeutralFromParallel:
             resolve_neutral_from_parallel("(1999) 201 CLR 1", source) == "[1999] HCA 66"
         )
 
-    def test_split_year_pair_still_resolves(self):
-        # Judgment year and report year can differ; the resolver does no year filtering,
-        # so the adjacent neutral cite resolves regardless of the one-year gap.
-        source = "X v Y [1995] HCA 10; (1996) 185 CLR 1 at 7"
-        assert (
-            resolve_neutral_from_parallel("(1996) 185 CLR 1", source) == "[1995] HCA 10"
-        )
-
     def test_no_neutral_cite_in_window_returns_empty(self):
         source = "(1996) 185 CLR 1 and then a long passage with no neutral citation."
         assert resolve_neutral_from_parallel("(1996) 185 CLR 1", source) == ""

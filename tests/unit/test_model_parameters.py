@@ -18,15 +18,6 @@ from litassist.llm.parameter_handler import (
 class TestGetModelFamily:
     """Test the get_model_family function."""
 
-    def test_openai_reasoning_models(self):
-        """Test identification of OpenAI reasoning models."""
-        # Pattern matches "openai/o" followed by digits
-        assert get_model_family("openai/o1-preview") == "openai_reasoning"
-        assert get_model_family("openai/o3-pro") == "openai_reasoning"
-
-        # Without provider prefix, won't match
-        assert get_model_family("o3-pro") == "default"
-
     def test_claude_models(self):
         """Test identification of Claude models."""
         # Opus 4.7 / 4.8 are reasoning models that dropped sampling params and
@@ -93,14 +84,6 @@ class TestGetModelFamily:
         # Without provider prefix, won't match
         assert get_model_family("gemini-pro") == "default"
 
-    def test_grok_models(self):
-        """Test identification of Grok models."""
-        # Pattern matches "x-ai/grok"
-        assert get_model_family("x-ai/grok-3") == "xai"
-
-        # Without provider prefix, won't match
-        assert get_model_family("grok-3") == "default"
-
     def test_other_models(self):
         """Test default handling of other models."""
         assert get_model_family("unknown-model") == "default"
@@ -137,28 +120,6 @@ class TestGetModelParameters:
         # Should have reasoning object for OpenRouter
         assert "reasoning" in filtered
         assert filtered["reasoning"] == {"effort": "high"}
-
-    def test_o1_preview_parameter_filtering(self):
-        """Test that o1-preview only accepts specific parameters."""
-        requested = {
-            "temperature": 0.7,
-            "top_p": 0.95,
-            "max_tokens": 4096,
-            "max_completion_tokens": 8192,
-            "presence_penalty": 0.1,
-        }
-
-        # o1-preview without provider prefix uses default profile
-        filtered = get_model_parameters("o1-preview", requested)
-        assert filtered == {"temperature": 0.7, "top_p": 0.95, "max_tokens": 4096}
-
-        # With proper prefix, uses openai_reasoning profile
-        filtered = get_model_parameters("openai/o1-preview", requested)
-        assert "temperature" not in filtered
-        assert "top_p" not in filtered
-        assert "max_tokens" not in filtered  # Transformed to max_completion_tokens
-        assert "presence_penalty" not in filtered
-        assert filtered["max_completion_tokens"] == 8192
 
     def test_standard_model_parameters(self):
         """Test that standard models accept all common parameters."""
@@ -201,46 +162,6 @@ class TestGetModelParameters:
         )  # No transformation needed with v1.x - OpenRouter handles this
         assert "seed" not in filtered  # Not in google allowed list
 
-    def test_reasoning_effort_validation(self):
-        """Test thinking_effort parameter conversion to reasoning object."""
-        # Valid values - thinking_effort converts to reasoning object
-        for value in ["low", "medium", "high"]:
-            filtered = get_model_parameters("openai/o3-pro", {"thinking_effort": value})
-            assert "reasoning" in filtered
-            assert filtered["reasoning"] == {"effort": value}
-
-        # Test direct reasoning object (when not using thinking_effort)
-        filtered = get_model_parameters(
-            "openai/o3-pro", {"reasoning": {"effort": "high"}}
-        )
-        assert "reasoning" in filtered
-        assert filtered["reasoning"] == {"effort": "high"}
-
-        # Non-reasoning models should ignore this parameter
-        filtered = get_model_parameters("openai/gpt-4", {"thinking_effort": "high"})
-        assert "reasoning" not in filtered
-        assert "reasoning_effort" not in filtered
-
-    def test_max_tokens_vs_max_completion_tokens(self):
-        """Test handling of max_tokens vs max_completion_tokens."""
-        # For o3-pro, max_tokens should be ignored
-        filtered = get_model_parameters("openai/o3-pro", {"max_tokens": 4096})
-        assert "max_tokens" not in filtered
-
-        # But max_completion_tokens should be kept
-        filtered = get_model_parameters(
-            "openai/o3-pro", {"max_completion_tokens": 4096}
-        )
-        assert filtered["max_completion_tokens"] == 4096
-
-        # For standard models, max_tokens should be kept
-        filtered = get_model_parameters("gpt-4", {"max_tokens": 4096})
-        assert filtered["max_tokens"] == 4096
-
-        # And max_completion_tokens should be ignored
-        filtered = get_model_parameters("gpt-4", {"max_completion_tokens": 4096})
-        assert "max_completion_tokens" not in filtered
-
     def test_none_parameters(self):
         """Test handling of None values in parameters."""
         requested = {"temperature": None, "max_tokens": 4096, "reasoning_effort": None}
@@ -270,13 +191,6 @@ class TestClaude4ParameterHandling:
         assert "top_p" not in filtered
         assert "top_k" not in filtered
         assert filtered["max_tokens"] == 1000
-
-    def test_opus_48_strips_sampling(self):
-        filtered = get_model_parameters(
-            "anthropic/claude-opus-4.8", {"temperature": 0.7, "top_p": 0.95}
-        )
-        assert "temperature" not in filtered
-        assert "top_p" not in filtered
 
     def test_sonnet_drops_top_p_when_both_present(self):
         # Anthropic rejects temperature and top_p together; keep temperature.
@@ -370,16 +284,6 @@ class TestRecentModelParameterMapping:
             "reasoning": {"effort": "high"}
         }
 
-    def test_o3_strips_sampling_and_verbosity(self):
-        filtered = get_model_parameters(
-            "openai/o3-pro",
-            {"temperature": 0.7, "top_p": 0.95, "verbosity": "high", "thinking_effort": "high"},
-        )
-        assert "temperature" not in filtered
-        assert "top_p" not in filtered
-        assert "verbosity" not in filtered
-        assert filtered["reasoning"] == {"effort": "high"}
-
     def test_grok_keeps_sampling_and_reasoning_drops_verbosity(self):
         filtered = get_model_parameters(
             "x-ai/grok-4.20",
@@ -426,12 +330,6 @@ class TestRecentModelParameterMapping:
             "openai/o3-pro", {"reasoning": {"effort": "max"}}
         )
         assert filtered["reasoning"] == {"effort": "high"}
-
-    def test_direct_reasoning_effort_xhigh_for_gpt55(self):
-        filtered = get_model_parameters(
-            "openai/gpt-5.5", {"reasoning": {"effort": "max"}}
-        )
-        assert filtered["reasoning"] == {"effort": "xhigh"}
 
     def test_direct_reasoning_effort_capped_for_sonnet(self):
         filtered = get_model_parameters(

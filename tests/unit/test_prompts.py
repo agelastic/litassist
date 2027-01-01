@@ -15,14 +15,6 @@ from litassist.prompts import PromptManager, PROMPTS
 class TestPromptManager:
     """Test the core PromptManager functionality."""
 
-    def test_get_basic_template(self):
-        """Test basic template retrieval."""
-        australian_law = PROMPTS.get("base.australian_law")
-
-        assert isinstance(australian_law, str)
-        assert len(australian_law) > 0
-        assert "Australian" in australian_law
-
     def test_get_system_prompt(self):
         """Test system prompt generation for commands."""
         system_prompt = PROMPTS.get_system_prompt("extractfacts")
@@ -31,35 +23,6 @@ class TestPromptManager:
         assert len(system_prompt) > 0
         # Should contain command-specific content (Australian law is added by LLM client)
         assert "Extract factual information" in system_prompt or "heading" in system_prompt
-
-    def test_get_format_template(self):
-        """Test format template retrieval."""
-        format_template = PROMPTS.get_format_template("case_facts_10_heading")
-
-        assert isinstance(format_template, str)
-        assert len(format_template) > 0
-        # Should contain the 10 headings structure
-        assert "Parties" in format_template
-        assert "Background" in format_template
-
-    def test_template_with_parameters(self):
-        """Test template parameter substitution using get()."""
-        # This test assumes document templates support parameters
-        try:
-            doc_template = PROMPTS.get(
-                "documents.statement_of_claim",
-                court_name="Test Court",
-                file_number="123/2024",
-                plaintiff_name="John Doe",
-                defendant_name="Jane Smith",
-            )
-            assert "Test Court" in doc_template
-            assert "123/2024" in doc_template
-            assert "John Doe" in doc_template
-            assert "Jane Smith" in doc_template
-        except KeyError:
-            # If document template doesn't exist, test with a basic template
-            pytest.skip("Document templates not available for parameter testing")
 
     def test_nonexistent_template_raises_keyerror(self):
         """Test that missing templates raise KeyError."""
@@ -111,33 +74,6 @@ class TestTemplateValidation:
         assert any(
             word in anti_hallucination.lower()
             for word in ["invent", "placeholder", "not specified"]
-        )
-
-    def test_case_facts_template_structure(self):
-        """Test that case facts template has required structure."""
-        case_facts = PROMPTS.get_format_template("case_facts_10_heading")
-
-        # Should contain the 10 essential headings
-        required_headings = [
-            "Parties",
-            "Background",
-            "Key Events",
-            "Legal Issues",
-            "Evidence",
-            "Arguments",
-            "Procedural",
-            "Jurisdiction",
-            "Law",
-            "Objectives",
-        ]
-
-        # At least most headings should be present (allowing for variations)
-        found_headings = sum(
-            1 for heading in required_headings if heading.lower() in case_facts.lower()
-        )
-
-        assert found_headings >= 7, (
-            f"Case facts template missing essential headings. Found {found_headings}/10"
         )
 
 

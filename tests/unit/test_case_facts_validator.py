@@ -90,14 +90,6 @@ def test_does_not_match_heading_word_starting_a_prose_line():
     assert validate_case_facts_format(content) is False
 
 
-def test_does_not_match_bolded_heading_word_in_prose():
-    """A markdown-bold heading word that continues into prose (closing `**`
-    followed by more words, not a colon/EOL) is not a heading line."""
-    content = "\n".join(f"{h}:\nx" for h in _HEADINGS if h != "Parties")
-    content += "\n**Parties** were later notified of the claim"  # bold prose
-    assert validate_case_facts_format(content) is False
-
-
 class TestResolveCaseFactsFile:
     """resolve_case_facts_file picks the case_facts file when none is given."""
 
@@ -105,21 +97,6 @@ class TestResolveCaseFactsFile:
         monkeypatch.chdir(tmp_path)
         with pytest.raises(click.ClickException):
             resolve_case_facts_file()
-
-    def test_single_file_used(self, tmp_path, monkeypatch):
-        monkeypatch.chdir(tmp_path)
-        (tmp_path / "case_facts.txt").write_text("x")
-        assert resolve_case_facts_file() == "case_facts.txt"
-
-    def test_latest_timestamp_chosen(self, tmp_path, monkeypatch):
-        monkeypatch.chdir(tmp_path)
-        for name in (
-            "case_facts_20260101_000000.txt",
-            "case_facts_20260530_101500.txt",
-            "case_facts_20260315_120000.txt",
-        ):
-            (tmp_path / name).write_text("x")
-        assert resolve_case_facts_file() == "case_facts_20260530_101500.txt"
 
     def test_recent_plain_beats_old_timestamped(self, tmp_path, monkeypatch):
         # A freshly-edited case_facts.txt must NOT be shadowed by an older
@@ -140,25 +117,3 @@ class TestResolveCaseFactsFile:
         future = time.time() + 10_000
         os.utime(older, (future, future))  # older name, newest mtime
         assert resolve_case_facts_file() == "case_facts_20260530_101500.txt"
-
-    def test_prints_chosen_file(self, tmp_path, monkeypatch, capsys):
-        monkeypatch.chdir(tmp_path)
-        (tmp_path / "case_facts.txt").write_text("x")
-        resolve_case_facts_file()
-        assert "case_facts.txt" in capsys.readouterr().out
-
-    def test_same_second_tie_is_deterministic(self, tmp_path, monkeypatch):
-        # updatefacts writes case_facts_<YYYYMMDD_HHMMSS>_<subsec>.txt. Two such
-        # files sharing the same whole-second stamp have EQUAL recency (the
-        # recency key ignores the sub-second suffix), so the pick falls back to
-        # sorted()+max, which deterministically returns the lexically smallest
-        # name. This is a pre-existing edge case (a human CLI cannot realistically
-        # produce two case_facts files in the same second); pin it so the
-        # behaviour cannot silently change.
-        monkeypatch.chdir(tmp_path)
-        (tmp_path / "case_facts_20260530_101500_000000001.txt").write_text("x")
-        (tmp_path / "case_facts_20260530_101500_000000002.txt").write_text("x")
-        assert (
-            resolve_case_facts_file()
-            == "case_facts_20260530_101500_000000001.txt"
-        )

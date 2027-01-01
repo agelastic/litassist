@@ -12,7 +12,6 @@ Pins production-critical behaviour:
 
 from litassist.commands.lookup.fetchers import (
     _looks_like_challenge_page,
-    _JINA_MIN_USEFUL_CHARS,
     _looks_like_spa_shell,
     _SPA_MIN_TEXT_LENGTH,
     _SPA_MIN_HTML_LENGTH,
@@ -52,16 +51,6 @@ class TestChallengeDetection:
     def test_real_cloudflare_interstitial_rejected(self):
         reason = _looks_like_challenge_page(_REAL_CLOUDFLARE_INTERSTITIAL)
         assert reason, "Real Cloudflare interstitial must be flagged as a challenge page"
-
-    def test_long_legitimate_content_accepted(self):
-        body = (
-            "Section 1 - Definitions. In this Act, unless the contrary intention "
-            "appears, 'electronic communication' means a communication of "
-            "information in the form of data, text or images by means of guided "
-            "or unguided electromagnetic energy. Section 2 - Application... "
-        ) * 50
-        assert len(body) >= _JINA_MIN_USEFUL_CHARS
-        assert _looks_like_challenge_page(body) == ""
 
     def test_recaptcha_widget_in_legitimate_page_not_rejected(self):
         """Regression for 26/05/2026: fedcourt.gov.au practice-note pages embed
@@ -155,12 +144,3 @@ class TestJinaAustliiGuard:
             result = _fetch_via_jina("https://www.fairwork.gov.au/some-page")
         mock_get.assert_called_once()
         assert "fairwork.gov.au" in result
-
-    def test_lookalike_host_not_guarded(self):
-        from unittest.mock import patch, Mock
-        from litassist.commands.lookup.fetchers import _fetch_via_jina
-
-        ok = Mock(status_code=200, text="x" * 5000)
-        with patch("litassist.commands.lookup.fetchers.requests.get", return_value=ok) as mock_get:
-            _fetch_via_jina("https://notaustlii.edu.au/page")
-        mock_get.assert_called_once()

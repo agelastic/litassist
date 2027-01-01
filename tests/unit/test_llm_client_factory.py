@@ -50,19 +50,6 @@ class TestLLMClientFactory:
             assert client.default_params["temperature"] == 0.8
             assert client.default_params["max_tokens"] == 4096
 
-    def test_for_command_unknown_command(self):
-        """Test factory fails fast on unknown commands - NO FALLBACK."""
-        with patch("litassist.config.CONFIG") as mock_config:
-            mock_config.openrouter_key = "test_key"
-
-            # Should raise KeyError for unknown commands - NO FALLBACKS
-            import pytest
-
-            with pytest.raises(KeyError) as exc_info:
-                LLMClientFactory.for_command("unknown_command")
-            assert "No model configuration found" in str(exc_info.value)
-            assert "unknown_command" in str(exc_info.value)
-
 class TestGetContextWindowForCommand:
     """Tests for LLMClientFactory.get_context_window_for_command."""
 

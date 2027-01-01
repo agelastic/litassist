@@ -6,8 +6,7 @@ retry logic coordination, and issue reporting.
 """
 
 from typing import Tuple, List, Optional, Any
-from litassist.prompts import PROMPTS
-from litassist.utils.formatting import warning_message
+from litassist.utils.formatting import error_message, warning_message
 from litassist.citation.exceptions import CitationVerificationError
 
 
@@ -55,15 +54,7 @@ def display_verification_warning(issue: str) -> None:
     Args:
         issue: The verification issue to display
     """
-    try:
-        warning_msg = PROMPTS.get(
-            "warnings.citation_verification_warning",
-            issue=issue,
-        )
-    except (KeyError, ValueError):
-        warning_msg = warning_message(f"Citation verification: {issue}")
-
-    print(warning_msg)
+    print(warning_message(f"Citation verification: {issue}"))
 
 
 def handle_retry_failure(retry_error: CitationVerificationError) -> None:
@@ -76,23 +67,12 @@ def handle_retry_failure(retry_error: CitationVerificationError) -> None:
     Raises:
         CitationVerificationError: Always raises with comprehensive error message
     """
-    try:
-        retry_failed_msg = PROMPTS.get(
-            "warnings.retry_also_failed", error=str(retry_error)
-        )
-        multiple_attempts_msg = PROMPTS.get("warnings.multiple_attempts_failed")
-    except (KeyError, ValueError):
-        from litassist.utils.formatting import error_message
-
-        retry_failed_msg = error_message(f"Retry also failed: {str(retry_error)}")
-        multiple_attempts_msg = (
-            "CRITICAL: Multiple attempts to generate content with verified citations failed. "
-            "The AI model is consistently generating unverifiable legal citations. "
-            "Manual intervention required."
-        )
-
-    print(retry_failed_msg)
-    raise CitationVerificationError(multiple_attempts_msg)
+    print(error_message(f"Retry also failed: {str(retry_error)}"))
+    raise CitationVerificationError(
+        "CRITICAL: Multiple attempts to generate content with verified citations failed. "
+        "The AI model is consistently generating unverifiable legal citations. "
+        "Manual intervention required."
+    )
 
 
 def determine_strict_mode(client_instance: Any) -> bool:

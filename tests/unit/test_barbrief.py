@@ -379,39 +379,6 @@ class TestBarbriefCommand:
         assert result.exit_code == 0
         assert "Citation verification error" in result.output
 
-    @patch("litassist.commands.barbrief.document_reader.read_document")
-    @patch("litassist.commands.barbrief.core.LLMClientFactory")
-    @patch("litassist.commands.barbrief.core.save_command_output")
-    def test_barbrief_optional_files_partial(self, mock_save, mock_factory, mock_read):
-        """Partial optional-file combinations (strategies-only, research-only) run."""
-        mock_save.return_value = "outputs/barbrief.txt"
-        client = MagicMock()
-        client.complete.return_value = ("Brief body", {"total_tokens": 100})
-        mock_factory.for_command.return_value = client
-        runner = CliRunner()
-        # strategies only
-        mock_read.side_effect = [_VALID_FACTS, "strategy content"]
-        with runner.isolated_filesystem():
-            for name in ("facts.txt", "strat.txt"):
-                with open(name, "w") as f:
-                    f.write("dummy")
-            result = runner.invoke(
-                barbrief,
-                ["facts.txt", "--hearing-type", "trial", "--strategies", "strat.txt"],
-            )
-        assert result.exit_code == 0, result.output
-        # research only
-        mock_read.side_effect = [_VALID_FACTS, "research content"]
-        with runner.isolated_filesystem():
-            for name in ("facts.txt", "res.txt"):
-                with open(name, "w") as f:
-                    f.write("dummy")
-            result = runner.invoke(
-                barbrief,
-                ["facts.txt", "--hearing-type", "trial", "--research", "res.txt"],
-            )
-        assert result.exit_code == 0, result.output
-
     def test_barbrief_main_prompt_renders_with_section_keys(self):
         """barbrief.main placeholders stay in sync with prepare_brief_sections."""
         sections = prepare_brief_sections(

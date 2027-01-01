@@ -133,15 +133,8 @@ def handle_citation_retry(
         Tuple of (verified content, usage dict, list of issues or None)
     """
     # Display retry messages
-    try:
-        strict_failed_msg = PROMPTS.get("warnings.strict_mode_failed", error=str(error))
-        retrying_msg = PROMPTS.get("warnings.retrying_with_instructions")
-    except (KeyError, ValueError):
-        strict_failed_msg = error_message(str(error))
-        retrying_msg = info_message("Retrying with enhanced citation instructions...")
-
-    print(strict_failed_msg)
-    print(retrying_msg)
+    print(error_message(str(error)))
+    print(info_message("Retrying with enhanced citation instructions..."))
 
     # Enhance messages
     enhanced_messages = enhance_messages_for_retry(messages, model)
@@ -158,14 +151,10 @@ def handle_citation_retry(
 
     # Display success message if there were issues
     if retry_issues:
-        try:
-            success_msg = PROMPTS.get(
-                "warnings.retry_successful", issue=retry_issues[0]
-            )
-        except (KeyError, ValueError):
-            success_msg = success_message(
+        print(
+            success_message(
                 f"Retry successful. Remaining issue addressed: {retry_issues[0]}"
             )
-        print(success_msg)
+        )
 
     return verified_retry_content, retry_usage, retry_issues

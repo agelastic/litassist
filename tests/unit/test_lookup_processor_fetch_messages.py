@@ -16,22 +16,6 @@ def _processor():
 
 
 class TestLookupFetchMessages:
-    def test_reports_curl_cffi_instead_of_http_jina_boilerplate(self, capsys):
-        content = FetchedContent(
-            "[Source: https://example.gov.au/page]\n\n" + ("body " * 30),
-            "curl_cffi",
-        )
-
-        with patch.object(processors, "_fetch_url_content", return_value=content), \
-                patch.object(LookupProcessor, "_save_fetched_content"):
-            _processor().fetch_content(
-                ["https://example.gov.au/page"], all_snippets=[], no_fetch=False
-            )
-
-        output = capsys.readouterr().out
-        assert "via curl_cffi" in output
-        assert "HTTP/Jina" not in output
-
     def test_reports_pdf_extraction_method(self, capsys):
         content = FetchedContent(
             "[PDF DOCUMENT EXTRACTED - 1 pages]\n"

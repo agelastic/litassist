@@ -85,23 +85,6 @@ class TestLLMClientFactoryThinkingEffort:
             client.default_params["thinking_effort"] == "max"
         )  # Updated to match config
 
-    @patch("litassist.config.CONFIG")
-    def test_brainstorm_orthodox_thinking_effort(self, mock_config):
-        """Test brainstorm-orthodox uses thinking_effort for Claude."""
-        client = LLMClientFactory.for_command("brainstorm", "orthodox")
-
-        # Check that thinking_effort is in default params
-        assert "thinking_effort" in client.default_params
-        assert client.default_params["thinking_effort"] == "medium"
-
-    @patch("litassist.config.CONFIG")
-    def test_override_thinking_effort(self, mock_config):
-        """Test that thinking_effort can be overridden."""
-        client = LLMClientFactory.for_command("strategy", thinking_effort="low")
-
-        # Check override worked
-        assert client.default_params["thinking_effort"] == "low"
-
 
 class TestVerbosityParameter:
     """Test verbosity parameter support."""

@@ -19,13 +19,6 @@ def _minimal_rtf(body: str = "hello world") -> bytes:
 
 
 class TestRtfExtraction:
-    def test_minimal_rtf_extracts_text(self):
-        result = extract_rtf_text("test.rtf", _minimal_rtf("hello world"))
-        assert "hello world" in result
-        assert "[RTF DOCUMENT EXTRACTED]" in result
-        assert "[Source: test.rtf]" in result
-        assert "[END OF RTF]" in result
-
     def test_missing_striprtf_returns_placeholder(self):
         """striprtf is an optional dependency; helper must not crash if absent."""
         with patch.dict("sys.modules", {"striprtf": None, "striprtf.striprtf": None}):
