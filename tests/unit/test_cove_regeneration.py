@@ -330,11 +330,7 @@ class TestCoVeVerdictParsing:
             "anything without it (depending on phrasing)."
         )
 
-    def test_structured_pass_verdict_passes(self):
-        response = "Issues: none\nVERDICT: PASS"
-        results = self._run_cove_with_verify_response(response)
-        assert results["cove"]["passed"] is True
-        assert results["cove"]["regenerated"] is False
+    # The PASS verdict is covered by test_cove_skips_regeneration_when_no_issues.
 
 
 class TestVerificationShortCircuitVisibility:

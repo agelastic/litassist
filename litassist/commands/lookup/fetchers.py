@@ -308,6 +308,8 @@ def _fetch_via_jina(url: str, timeout: int = 15) -> str:
     # AustLII serves Jina's datacentre IPs a Cloudflare challenge on every
     # request (empirical 26/05/2026, reconfirmed 11/06/2026 audit logs), so
     # dispatching Jina there is a guaranteed-failed paid call. Fail fast.
+    # The leading dot matters: "notaustlii.edu.au" is a different host and must
+    # still reach Jina. Do not "simplify" to a bare suffix or substring match.
     host = urlsplit(url).hostname or ""
     if host == "austlii.edu.au" or host.endswith(".austlii.edu.au"):
         save_log(

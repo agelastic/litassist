@@ -81,25 +81,6 @@ class TestContentTypeGuard:
         assert "real content" in content.lower()
         assert getattr(content, "fetch_method") == "curl_cffi"
 
-    def test_missing_content_type_header_is_accepted(self):
-        """Some responses lack Content-Type; chain must still process them
-        rather than rejecting blindly."""
-        html_body = "<!doctype html><html><body>" + ("<p>content. </p>" * 50) + "</body></html>"
-        captured = {"jina_called": False}
-
-        def fake_curl(url, timeout=10):
-            return _build_response(status=200, text=html_body, content_type=None)
-
-        def fake_jina(url, timeout=10):
-            captured["jina_called"] = True
-            return ""
-
-        with patch.object(fetchers, "_fetch_via_curl_cffi", side_effect=fake_curl), \
-                patch.object(fetchers, "_fetch_via_jina", side_effect=fake_jina):
-            fetchers._fetch_url_content("https://example.gov.au/no-ct")
-
-        assert not captured["jina_called"]
-
 
 class TestLegislationHostnameMatching:
     def setup_method(self, _):

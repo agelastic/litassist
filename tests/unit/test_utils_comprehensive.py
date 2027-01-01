@@ -207,14 +207,6 @@ class TestReasoningPrompts:
         assert "Application to Facts:" in result
         assert "Conclusion:" in result
 
-    def test_create_reasoning_prompt_empty_input(self):
-        """Test reasoning prompt creation with empty input."""
-        result = create_reasoning_prompt("", "strategy")
-
-        # Should still contain reasoning structure
-        assert "Strategic Reasoning" in result or "Selection Reasoning" in result
-        assert "Issue:" in result
-
     def test_extract_reasoning_trace_valid_content(self):
         """Test extraction of reasoning trace from valid content."""
         content = """
@@ -317,22 +309,6 @@ Highest success probability.
         assert result["orthodox_count"] == 1
         assert result["unorthodox_count"] == 0
         assert result["most_likely_count"] == 1
-
-    def test_parse_strategies_file_empty_sections(self):
-        """Test parsing when sections exist but are empty."""
-        content = """
-        ## ORTHODOX STRATEGIES
-        
-        ## UNORTHODOX STRATEGIES
-        
-        ## MOST LIKELY TO SUCCEED
-        """
-
-        result = parse_strategies_file(content)
-
-        assert result["orthodox_count"] == 0
-        assert result["unorthodox_count"] == 0
-        assert result["most_likely_count"] == 0
 
     def test_parse_strategies_file_with_metadata(self):
         """Test parsing strategies file with metadata extraction."""

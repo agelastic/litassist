@@ -11,18 +11,6 @@ from litassist.commands.brainstorm.core import (
 class TestVerificationFlow:
     """Test the new verification flow."""
 
-    def test_extract_strategies_returns_empty_when_no_headers(self):
-        """No `### Strategy N:` headers (e.g. a model refusal or malformed output)
-        must yield zero strategies - never fabricated blank-line chunks. The old
-        blank-line fallback masked refusals by returning paragraph fragments."""
-        content = """Some strategy text
-
-Another strategy text
-
-Third strategy text"""
-        strategies = _extract_strategies(content, "orthodox")
-        assert strategies == []
-
     @patch('litassist.citation.verify.verify_all_citations')
     @patch('litassist.commands.brainstorm.core.assess_legal_plausibility_bulk')
     def test_verify_and_annotate(self, mock_plausibility, mock_verify):
@@ -101,8 +89,8 @@ class TestStrategyExtraction:
     """Test strategy extraction patterns."""
 
     # Note: `_extract_strategies` accepts several markdown formats (### N.,
-    # ### Strategy N:, N., ## STRATEGY N:). The blank-line fallback is covered
-    # by TestVerificationFlow.test_extract_strategies_fallback; the multiline
+    # ### Strategy N:, N., ## STRATEGY N:). Header-less content is
+    # covered in test_brainstorm_extract_strategies.py; the multiline
     # test below covers `### N.` splitting plus content-preservation within a
     # single strategy. Per-format variant tests were dropped as TDD hygiene.
 

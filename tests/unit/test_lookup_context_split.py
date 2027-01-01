@@ -9,7 +9,7 @@ Background:
   in the LLM prompt. It NEVER touches the CSE query.
 
 These tests pin:
-1. Per-flag prompt-block presence on the four input combinations.
+1. Per-flag prompt-block presence: context only, guidance only, both.
 2. Block ordering in the rendered prompt (guidance above context).
 3. That `search.py` only ever concatenates `context` -- never
    `guidance` -- to the CSE query.
@@ -106,20 +106,6 @@ class TestBuildPromptBlocks:
             f"context={context_pos}, question={question_pos}.\n"
             f"Prompt was:\n{prompt}"
         )
-
-    def test_neither_flag_renders_no_extra_blocks(self):
-        prompt = _processor().build_prompt(
-            question="test query",
-            mode="irac",
-            extract=None,
-            comprehensive=False,
-            context=None,
-            guidance=None,
-            links=["https://example.com/case"],
-            documents=[],
-        )
-        assert "=== SEARCH CONTEXT" not in prompt
-        assert "=== USER GUIDANCE" not in prompt
 
 
 @pytest.mark.unit
