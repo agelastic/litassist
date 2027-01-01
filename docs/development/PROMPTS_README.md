@@ -17,7 +17,6 @@ This document describes the centralized prompt management system, designed to im
   - `base.yaml` - Australian law requirements and system prompts
   - `formats.yaml` - Output format templates (IRAC, 10-headings, etc.)
   - `documents.yaml` - Legal document templates (Statement of Claim, etc.)
-  - `warnings.yaml` - Error messages and validation warnings
   - `lookup.yaml` - Lookup command specific prompts
   - `processing.yaml` - Document processing prompts for digest and draft
   - `strategies.yaml` - Strategic analysis and brainstorming prompts
@@ -96,14 +95,11 @@ composed = PROMPTS.compose_prompt('base.australian_law', 'base.citation_standard
 - **`outline_submissions`** - Outline of Submissions template
 - **`interlocutory_application`** - Interlocutory Application template
 
-### Warning Templates (`warnings.yaml`)
+### Warning Templates (`system_feedback.yaml`)
 
 - **`citation_validation_header`** - Citation warning headers
-- **`file_size_exceeded`** - File size validation messages
 - **`side_area_mismatch`** - Command validation warnings
 - **`case_facts_missing_headings`** - Case facts structure validation
-- **`api_key_placeholder`** - API connectivity warnings
-- **`byok_required`** - BYOK setup instructions
 
 ### Lookup Prompts (`lookup.yaml`)
 
